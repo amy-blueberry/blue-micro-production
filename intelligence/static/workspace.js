@@ -102,3 +102,13 @@ function titleSyncReviewState(){
  if(old&&$('#sc-revise')){$('#sc-revise').disabled=true;$('#sc-revise').title='Select the latest brief version to revise.';}
  titleDrawQueue();titleSignature=titleFingerprint();
 }
+
+window.addEventListener('hashchange',async()=>{
+ if(!state)return;
+ const restore=()=>{const p=new URLSearchParams();if(titleSelected)p.set('title',titleSelected);if(titleVersion)p.set('brief',titleVersion);window.history.replaceState(null,'','#'+p.toString());};
+ const link=new URLSearchParams(location.hash.slice(1)),cid=link.get('title');
+ if(!titleRows().some(c=>c.id===cid))return;
+ if(scBuilderBusy){restore();toast('Wait for the scorecard save to finish.');return;}
+ if(scBuilderDirty&&!confirm('Discard unsaved scorecard changes? Choose Cancel to save your draft first.')){restore();return;}
+ try{await scFlush();scBuilderDirty=false;await openTitle(cid,link.get('brief'));}catch(e){restore();toast(e.message,true);}
+});
