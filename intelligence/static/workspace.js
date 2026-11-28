@@ -165,7 +165,7 @@ function scGuidePaint(){
  const ctx=scContext,qs=ctx.scorecard.definition.questions,answers=scCanonical().answers,active=scGuideQuestions(),stage=scGuide.stage;
  if(!active.some(q=>q.key===scGuide.question))scGuide.question=active[active.length-1]?.key;
  const root=$('#sc-review-workspace');root.dataset.stage=stage;
- root.querySelector('[data-guide-stage=finish]').textContent=ctx.submission||ctx.complete?'3 · Results and next steps':'3 · Check and submit';
+ root.querySelector('[data-guide-stage=finish]').textContent=ctx.submission||(ctx.complete&&!scCorrection)?'3 · Results and next steps':'3 · Check and submit';
  root.querySelectorAll('[data-guide-stage]').forEach(b=>{b.classList.toggle('primary',b.dataset.guideStage===stage);if(b.dataset.guideStage===stage)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current');});
  $('.sc-brief').hidden=stage!=='read';$('.sc-review').hidden=stage==='read';
  $('.sc-questionnaire').open=true;
@@ -175,11 +175,11 @@ function scGuidePaint(){
  if(document.activeElement!==select)select.innerHTML=active.map((q,i)=>`<option value="${esc(q.key)}" ${q.key===scGuide.question?'selected':''}>${i+1} of ${active.length} · ${esc(label(q.section))} — ${scQuestionPending(q,answers)?'Needs answer / detail':'Done'}</option>`).join('');
  root.querySelectorAll('[data-question]').forEach(el=>{const visible=stage==='review'&&el.dataset.question===scGuide.question;el.hidden=!visible;if(visible){const evidence=el.querySelector('.sc-evidence');if(evidence&&!evidence.dataset.visited){evidence.open=true;evidence.dataset.visited='true';}}});
  $('#sc-guide-next').textContent=active[active.length-1]?.key===scGuide.question?(ctx.submission?'See results':'Check and submit'):'Next question';
- $('.sc-decision-step').hidden=stage!=='finish'||(ctx.complete&&!ctx.submission);
- $('#sc-progress').hidden=ctx.complete&&!ctx.submission;$('.sc-submit-bar').hidden=stage!=='finish'||!!ctx.submission||!ctx.claimed;
+ $('.sc-decision-step').hidden=stage!=='finish'||(ctx.complete&&!ctx.submission&&!scCorrection);
+ $('#sc-progress').hidden=ctx.complete&&!ctx.submission&&!scCorrection;$('.sc-submit-bar').hidden=stage!=='finish'||!!ctx.submission||!ctx.claimed;
  $('#sc-voice-all').parentElement.hidden=stage!=='review'||!!ctx.submission||!ctx.claimed;
  $('.sc-instructions').hidden=stage!=='review';
- const completion=$('.sc-completion');if(completion)completion.hidden=stage!=='finish';
+ const completion=$('.sc-completion');if(completion)completion.hidden=stage!=='finish'||!!scCorrection;
  const correct=$('#sc-correct');if(correct)correct.hidden=stage!=='finish';
  const info=$('.sc-review-info');if(info)info.hidden=stage==='review';
  const correction=$('#sc-correction-reason');if(correction)correction.parentElement.hidden=stage!=='finish';
@@ -187,7 +187,7 @@ function scGuidePaint(){
  const action=$('#sc-guide-action');
  let hint=action.querySelector('p');if(!hint){hint=document.createElement('p');action.prepend(hint);}
  hint.textContent=ctx.submission?(ctx.complete?'Your review is submitted. Compare completed reviews below, or open step 2 to read your answers.':'Your review is submitted. A teammate must finish the second review before you can compare labels.'):
- ctx.complete?'Team reviews are complete. Compare the labels below to decide whether this brief needs a revision.':
+ ctx.complete&&!scCorrection?'Team reviews are complete. Compare the labels below to decide whether this brief needs a revision.':
  !ctx.claimed?(ctx.assignments.length>=ctx.group.required?'All review places are taken. You can read the brief and questions while the team finishes.':'Read the brief, then start your review. Your answers will save automatically.'):
  stage==='read'?'Read each brief section. Continue to your questions whenever you’re ready.':stage==='review'?'Check the evidence, choose an answer, then go to the next question. A No needs a comment and a reason.':'Check your answers and choose a recommendation. Submitting finishes your review.';
  let continueButton=$('#sc-guide-continue');if(!continueButton){continueButton=document.createElement('button');continueButton.id='sc-guide-continue';continueButton.className='primary';continueButton.textContent='Continue review';continueButton.onclick=()=>scGuideGo('review',scFirstPending());action.append(continueButton);}
@@ -198,11 +198,11 @@ function scGuidePaint(){
  $('#sc-brief-section').value=String(scGuide.brief);$('#sc-brief-prev').disabled=scGuide.brief===0;$('#sc-brief-next').textContent=scGuide.brief<5?'Next section':'Go to review questions';
  let nextTitleButton=$('#sc-guide-next-title');const nextTitle=titleRows().find(c=>c.id!==titleSelected&&['review','draft'].includes(titleStage(c).key));
  if(!nextTitleButton){nextTitleButton=document.createElement('button');nextTitleButton.id='sc-guide-next-title';nextTitleButton.textContent='Next title to review';action.append(nextTitleButton);}
- nextTitleButton.hidden=stage!=='finish'||!(ctx.submission||ctx.complete)||!nextTitle;nextTitleButton.onclick=()=>openTitle(nextTitle.id);
+ nextTitleButton.hidden=stage!=='finish'||!(ctx.submission||ctx.complete)||!!scCorrection||!nextTitle;nextTitleButton.onclick=()=>openTitle(nextTitle.id);
  const pending=qs.filter(q=>scQuestionPending(q,answers));
  // Rebuild only on navigation/render, not while typing a comment or correction.
  const summary=$('#sc-finish-summary');
- if(ctx.complete&&!ctx.submission){summary.innerHTML='<h3>Team reviews complete</h3><p>Compare the submitted reviews below. These labels can guide the next brief.</p>';return;}
+ if(ctx.complete&&!ctx.submission&&!scCorrection){summary.innerHTML='<h3>Team reviews complete</h3><p>Compare the submitted reviews below. These labels can guide the next brief.</p>';return;}
  const signature=JSON.stringify([ctx.submission?.id,ctx.complete,pending.map(q=>q.key),scGuide.stage,scCanonical().gate_failed]);
  if(summary.dataset.signature!==signature){summary.dataset.signature=signature;summary.innerHTML=`<h3>${ctx.submission?'Review submitted':pending.length?'Finish these answers':'Answers complete'}</h3><p>${ctx.submission?'Your labels are saved. You can inspect your answers in step 2.':pending.length?'Choose a question below to add the missing answer, comment or reason.':'Choose your recommendation below, then submit. You can return to any question before submitting.'}</p>${scCanonical().gate_failed?'<p>The suitability gate was answered No. Later questions are skipped and the recommendation is Drop.</p>':''}<details class="sc-answer-check" ${pending.length&&!ctx.submission?'open':''}><summary>${pending.length&&!ctx.submission?'Questions needing attention':'Review all answers'} · ${pending.length&&!ctx.submission?pending.length:qs.length}</summary><div class="sc-answer-summary">${(pending.length&&!ctx.submission?pending:qs).map((q,i)=>`<button type="button" data-check-question="${esc(q.key)}" ${answers[q.key]?.value==='skipped'?'disabled':''}>${qs.indexOf(q)+1} · ${esc(q.text)} <strong>${answers[q.key]?.value==='skipped'?'Skipped':scQuestionPending(q,answers)?'Needs attention':esc(label(answers[q.key].value))}</strong></button>`).join('')}</div></details>`;summary.querySelectorAll('[data-check-question]').forEach(b=>b.onclick=()=>scGuideGo('review',b.dataset.checkQuestion));}
 }
