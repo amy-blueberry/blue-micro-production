@@ -26,3 +26,15 @@ assert.equal(ctx.scVoiceAssignments([{target:'omit'},{target:'q01'}]).canInsert,
 assert.equal(ctx.titleHelp({text:'Is the source first-hand?',helper:'Published custom rule'}),'Published custom rule');
 assert.equal(ctx.titleHelp({text:'Custom question',key:'q03'}).includes('official title page'),false);
 console.log('Title workflow, failed retry preservation, explicit voice assignment and versioned guidance checks passed');
+
+// Guided navigation uses the same gate and No validation as submission.
+vm.runInContext(`scContext={scorecard:{definition:{questions:[{key:'a'},{key:'b',gate:true},{key:'c'}]}}};scDraft={answers:{a:{value:'yes'},b:{value:'no',comment:'Reason',tags:[]},c:{value:'yes'}},decision:null};scCorrection=null;`,ctx);
+assert.equal(ctx.scFirstPending(),'b','No without a reason tag remains unfinished');
+assert.equal(ctx.scGuideQuestions().map(q=>q.key).join(','),'a,b','Gate-skipped questions must not be wizard steps');
+vm.runInContext(`scDraft.answers.b.tags=['Cause'];`,ctx);
+assert.equal(ctx.scGuideQuestions().length,2);
+assert.equal(ctx.scQuestionPending({key:'c'}),false,'Canonical skipped answers are complete for navigation');
+vm.runInContext(`scDraft.answers.b.value='yes';delete scDraft.answers.c;`,ctx);
+assert.equal(ctx.scGuideQuestions().length,3,'Changing the gate restores later questions');
+assert.equal(ctx.scFirstPending(),'c','Resume finds the next unfinished question');
+console.log('Guided navigation preserves required feedback, skips and draft resume');
