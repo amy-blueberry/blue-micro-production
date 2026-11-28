@@ -75,3 +75,11 @@ The service and health endpoint are active; the load balancer reports HEALTHY. P
 Private rollback data is at `/var/lib/bumpp-intelligence/backups/scorecards-20261128-final/`, including the SQLite backup and previous service settings. Treat it as restricted runtime data, not a Git artifact. Keep only for the rollback window and remove after seven days, alongside the disposable staging restore and redundant preflight snapshot. Existing scheduled disk snapshots remain unchanged.
 
 For a feature-only rollback set `BUMPP_SCORECARDS_ENABLED=0` in the private service environment and restart the service; labels remain stored. For code rollback, stop the service, repoint `current` to the retained previous release, and restart. The schema is additive, so do not restore the older database over newer team work. Full database restore is a separate recovery action that must account for any writes after the backup.
+
+## Unified title workspace release — November 28, 2026
+
+Application commit `ea519de` is deployed as `workspace-r1-20261128`. The current symlink points to `/opt/bumpp-intelligence/releases/workspace-r1-20261128`; rollback code is retained at `/opt/bumpp-intelligence/releases/scorecards-20261128`.
+
+This is a code-only release: no published scorecards, labels, research records or private settings were rewritten. A consistent SQLite backup was compared across every table before activation, with no active collection or research jobs. Restricted rollback data is at `/var/lib/bumpp-intelligence/backups/workspace-r1-20261128/`; retain for the rollback window and remove after seven days. Never copy this directory into Git or replace newer team work with the backup as part of a routine code rollback.
+
+All 79 regression tests and both signed-identity tests passed on the deployment runtime before activation. JavaScript checks and isolated desktop/mobile browser exercises passed locally, including a synthetic paired review, draft recovery, explicit voice assignment and shared title links. Browser verification used synthetic data and typed voice transcripts; live microphone accuracy and authenticated team usability still require the team pilot. No paid research requests were made for deployment verification.
