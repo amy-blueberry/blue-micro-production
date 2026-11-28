@@ -1,6 +1,21 @@
 # Production-engine implementation backlog
 
-November 22, 2026. Proposed work; no tickets below are implemented. Parent specification: [Engine blueprint](ENGINE_BLUEPRINT.md).
+Updated November 28, 2026. The first research-quality slice below is implemented locally and awaiting a staged rollout. The older program tables retain their November 22 scope and are not a current implementation inventory; see [implementation status](IMPLEMENTATION_STATUS.md). Parent specification: [Engine blueprint](ENGINE_BLUEPRINT.md).
+
+## Next release: research scorecards and feedback measurement
+
+Detailed requirements, compatibility rules and acceptance scenarios: [Research scorecard implementation plan](RESEARCH_SCORECARD_PLAN.md). Confirmed choices: two reviewers on 20% of eligible briefs and publishing available to all authenticated team members. Orders 1–4 and the explicit revision/lesson-provenance path in order 5 are implemented locally, not deployed. Scheduled improvement reporting and a fixed-packet regression runner remain planned.
+
+| Order | Deliverable | Owner | Acceptance |
+| --- | --- | --- | --- |
+| 1 | Versioned scorecard storage and no-code builder | Engineer + team publishers | Questions, definitions, tags and metric mappings editable; immutable publications; concurrent editing protected |
+| 2 | Compact brief and adjacent scorecard | Engineer + editorial lead | Six cited blocks; truthful evidence availability; older briefs and voice feedback preserved |
+| 3 | Assignments and structured submissions | Engineer + review coordinator | 20% independently paired; drafts survive reload; authenticated identities; server-side gate, tag and comment checks |
+| 4 | Evals and export | Engineer + measurement lead | Correct denominators, version isolation, hand-counted fixture agreement and filtered safe CSV |
+| 5 | Labels to revision and learning proposals | Engineer + editorial lead | Exact input labels linked to new versions; disagreement handled; no automatic retraining or framework overwrite |
+| 6 | Migration rehearsal and team pilot | Engineer + reviewers | Backup restore, expiry, two-account walkthrough, budgets and rollback checked before release |
+
+Orders 1–4 form the first usable labelling release. Order 5 connects measured feedback to the research agent; assignments currently use self-claim rather than automatic roster allocation. Production development remains outside this release.
 
 ## Intelligence implementation comes first
 

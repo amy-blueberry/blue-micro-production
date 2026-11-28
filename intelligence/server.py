@@ -4,12 +4,12 @@ import re
 import secrets
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from .core import COHORTS, Invalid, REPO, ROOT, ROUTES, WEIGHTS, config, now
+from .core import COHORTS, Invalid, REPO, ROOT, ROUTES, WEIGHTS, config, now, text
 from .store import Store
 from .frameworks import listing as framework_list
-from . import web_collection, findings, research_agent, editorial
+from . import web_collection, findings, research_agent, editorial, scorecards
 
-STATIC={'/':'index.html','/app.js':'app.js','/voice.js':'voice.js','/style.css':'style.css'}
+STATIC={'/':'index.html','/app.js':'app.js','/scorecards.js':'scorecards.js','/voice.js':'voice.js','/style.css':'style.css'}
 TYPES={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8'}
 
 def brief_markdown(brief):
@@ -71,6 +71,9 @@ def make_server(data_dir,port=8765):
                 self.respond(403,{'error':'Refresh the desk before submitting a change.'});return False
             return True
 
+        def reviewer(self):
+            return (getattr(self,'identity',None) or 'local:developer').casefold()
+
         def do_GET(self):
             if hosted and self.path=='/healthz':
                 return self.respond(200,{'status':'ok'})
@@ -93,7 +96,8 @@ def make_server(data_dir,port=8765):
                     sources=listing(store)
                     from .feeds import listing as feed_list
                     registry={'feeds':feed_list(store)}
-                    self.respond(200,{'csrf':token,'dataset':dataset,'candidates':store.list(dataset),'runs':runs,
+                    evaluation=scorecards.summary(store,dataset,self.reviewer()) if scorecards.enabled() else {'enabled':False}
+                    body={'csrf':token,'dataset':dataset,'candidates':store.list(dataset),'runs':runs,
                         'briefs':[dict(r) for r in store.db.execute('SELECT * FROM briefs WHERE dataset=? ORDER BY created_at DESC',(dataset,))],
                         'findings':findings.listing(store,dataset),
                         'research_agent':research_agent.state(store),
@@ -107,7 +111,20 @@ def make_server(data_dir,port=8765):
                         'settings':{'live_enabled':cfg['live_collection_enabled'],'model_enabled':cfg['model']['enabled'],
                             'panel_configured':len(cfg['authority_channels']),'max_daily_requests':cfg['max_requests_per_day'],
                             'scheduler':'Not installed; explicit foreground worker available','production_authorized':False},
-                        'deployment':{'hosted':bool(hosted),'identity':getattr(self,'identity',None)},'now':now()})
+                        'deployment':{'hosted':bool(hosted),'identity':getattr(self,'identity',None)},'evaluations':evaluation,'now':now()}
+                    self.respond(200,scorecards.protect_state(store,body) if scorecards.enabled() else body)
+                elif path.path in ('/api/scorecards','/api/evaluations/context','/api/evals','/api/evals/export'):
+                    if not scorecards.enabled():raise Invalid('Scorecards are disabled.')
+                    params={k:v[0] for k,v in urllib.parse.parse_qs(path.query).items()}
+                    if path.path=='/api/scorecards':result=scorecards.catalog(store)
+                    elif path.path=='/api/evaluations/context':result=scorecards.context(store,params.get('finding_id'),self.reviewer())
+                    else:
+                        dataset=params.get('dataset','live')
+                        if dataset not in ('live','demo'):raise Invalid('Invalid dataset.')
+                        result=scorecards.evals(store,dataset,params)
+                        if path.path.endswith('/export'):
+                            return self.respond(200,scorecards.export_csv(result),'text/csv; charset=utf-8','bumpp-evaluations.csv')
+                    self.respond(200,result)
                 elif re.fullmatch(r'/api/candidate/[a-f0-9]{24}',path.path):
                     self.respond(200,store.get(path.path.rsplit('/',1)[-1]))
                 elif re.fullmatch(r'/api/brief/[a-f0-9]{24}(?:/export)?',path.path):
@@ -132,18 +149,39 @@ def make_server(data_dir,port=8765):
                 value=json.loads(self.rfile.read(length));store.purge()
                 if not isinstance(value,dict):raise Invalid('Expected a JSON object.')
                 path=urllib.parse.urlsplit(self.path).path
-                if path=='/api/editorial/feedback-revise':
+                if path.startswith('/api/scorecards/') or path.startswith('/api/evaluations/'):
+                    if not scorecards.enabled():raise Invalid('Scorecards are disabled.')
+                    actor=self.reviewer()
+                    if path=='/api/scorecards/edit':result=scorecards.edit(store,actor,value)
+                    elif path=='/api/evaluations/claim':result=scorecards.context(store,value.get('finding_id'),actor,claim=True)
+                    elif path=='/api/evaluations/correct':
+                        result=scorecards.correct_labels(store,value.get('finding_id'),actor,value)
+                    elif path=='/api/evaluations/reassign':
+                        result=scorecards.release_assignment(store,value.get('finding_id'),actor,value.get('reviewer'),value.get('reason'))
+                    elif path in ('/api/evaluations/draft','/api/evaluations/submit'):
+                        result=scorecards.save_labels(store,value.get('finding_id'),actor,value,submit=path.endswith('/submit'))
+                    elif path=='/api/evaluations/revise':
+                        packet=scorecards.revision_packet(store,value.get('finding_id'),actor,value.get('reconciliation',''))
+                        packet['request_id']=text(value.get('request_id'),'Revision request ID',100)
+                        row=store.db.execute('SELECT candidate_id FROM finding_versions WHERE id=?',(packet['finding_id'],)).fetchone()
+                        rid=research_agent.begin(store,[row['candidate_id']],revision=True,evaluation=packet)
+                        research_agent.launch(data_dir,rid);result={'id':rid}
+                    else:raise Invalid('Unknown scorecard action.')
+                elif path=='/api/editorial/feedback-revise':
                     row=store.db.execute('SELECT candidate_id FROM finding_versions WHERE id=?',(value.get('finding_id'),)).fetchone()
                     if not row:raise Invalid('Brief no longer exists. Nothing was saved.')
                     rid=research_agent.begin(store,[row['candidate_id']],revision=True,feedback=value)
                     research_agent.launch(data_dir,rid)
                     result={'id':rid,'status':'QUEUED_OR_EXISTING'}
                 elif path=='/api/editorial/comment':
+                    if scorecards.enabled():
+                        scorecards.initialize(store)
+                        if value.get('finding_id') in scorecards.pending(store):raise Invalid('Use your scorecard notes while independent reviews are pending.')
                     result={'id':editorial.comment(store,value)}
                 elif path=='/api/editorial/lesson':
-                    result={'id':editorial.propose(store,value)}
+                    result={'id':editorial.propose(store,dict(value,author=self.reviewer()) if hosted else value)}
                 elif path=='/api/editorial/lesson/decide':
-                    editorial.decide(store,value);result={'saved':True}
+                    editorial.decide(store,dict(value,author=self.reviewer()) if hosted else value);result={'saved':True}
                 elif path=='/api/research/start':
                     rid=research_agent.begin(store,value.get('candidate_ids'),revision=value.get('revision') is True)
                     research_agent.launch(data_dir,rid)

@@ -1,0 +1,10 @@
+const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
+const ctx={window:{addEventListener(){}},document:{addEventListener(){}},structuredClone,clearTimeout,setTimeout};
+vm.createContext(ctx);vm.runInContext(fs.readFileSync('intelligence/static/scorecards.js','utf8'),ctx);
+vm.runInContext(`scContext={scorecard:{definition:{questions:[{key:'a',options:['yes','no'],gate:false},{key:'b',options:['yes','no'],gate:true},{key:'c',options:['yes','no'],gate:false}]}}};scDraft={answers:{a:{value:'yes'},b:{value:'no',comment:'Reason',tags:['Cause']},c:{value:'yes',comment:'Should not survive the gate'}},decision:'PURSUE'};`,ctx);
+let body=JSON.parse(JSON.stringify(ctx.scCanonical()));
+assert.equal(body.decision,'DROP');assert.equal(body.answers.c.value,'skipped');assert.equal(body.answers.c.comment,'');assert.equal(ctx.scBlockers().length,0);
+vm.runInContext(`scDraft.answers.b.comment='';`,ctx);assert.equal(ctx.scBlockers().length,1);
+vm.runInContext(`scDraft.answers.b.value=null;delete scDraft.answers.c;scDraft.decision=null;`,ctx);
+assert.match(ctx.scBlockers().join(' '),/2 questions/);assert.match(ctx.scBlockers().join(' '),/recommendation/);
+console.log('Scorecard UI gate, validation and decision checks passed');

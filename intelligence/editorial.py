@@ -42,6 +42,16 @@ def propose(store,value):
     if not store.db.execute('SELECT 1 FROM feed_definitions WHERE id=?',(feed,)).fetchone():raise Invalid('Choose an existing feed.')
     body={k:text(value.get(k),k,n) for k,n in [('author',100),('text',1500)]}
     body.update(kind=value['kind'],feed_id=feed)
+    evaluation_ids=value.get('evaluation_ids',[])
+    if not isinstance(evaluation_ids,list) or len(evaluation_ids)>200 or any(not isinstance(x,str) for x in evaluation_ids):raise Invalid('Choose at most 200 source evaluations.')
+    if evaluation_ids:
+        if not store.db.execute("SELECT 1 FROM sqlite_master WHERE name='sc_submissions'").fetchone():raise Invalid('Source evaluations are unavailable.')
+        for sid in evaluation_ids:
+            row=store.db.execute('SELECT f.candidate_id,g.required,g.id FROM sc_submissions s JOIN sc_groups g ON g.id=s.group_id JOIN finding_versions f ON f.id=g.finding_id WHERE s.id=?',(sid,)).fetchone()
+            if not row or store.db.execute('SELECT COUNT(*) FROM sc_submissions WHERE group_id=?',(row['id'],)).fetchone()[0]<row['required']:raise Invalid('Only completed evaluations can support a lesson proposal.')
+            if feed not in store.get(row['candidate_id'])['latest'].get('feed_ids',[]):raise Invalid('Source evaluations must match the lesson feed.')
+        body['evaluation_ids']=list(dict.fromkeys(evaluation_ids))
+
     lid=uuid.uuid4().hex
     with store.db:store.db.execute('INSERT INTO editorial_lessons VALUES (?,?,?)',(lid,store.clock(),json.dumps(body)))
     return lid

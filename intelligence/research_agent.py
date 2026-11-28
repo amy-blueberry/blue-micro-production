@@ -98,9 +98,14 @@ def review(store,value):
         store.db.execute('INSERT INTO finding_reviews VALUES (?,?,?,?)',(uuid.uuid4().hex,fid,store.clock(),json.dumps({'status':status,'author':author,'note':note})))
     return {'status':status}
 
-def begin(store,ids,revision=False,feedback=None):
+def begin(store,ids,revision=False,feedback=None,evaluation=None):
     initialize(store)
     if not isinstance(ids,list) or not 1<=len(ids)<=3 or any(not isinstance(i,str) for i in ids) or len(set(ids))!=len(ids):raise Invalid('Choose one to three different titles.')
+    from .scorecards import guard_revision
+    for cid in ids:guard_revision(store,cid)
+    if evaluation:
+        for old in store.db.execute('SELECT id,payload FROM research_runs'):
+            if json.loads(old['payload']).get('evaluation_request')==evaluation.get('request_id',evaluation['group_id']):return old['id']
     additions=[]
     if feedback is not None:
         if not revision:raise Invalid('Whole-brief feedback requires a revision.')
@@ -127,11 +132,20 @@ def begin(store,ids,revision=False,feedback=None):
         if not row:raise Invalid('Research this title first.')
         comments=[c for c in editorial.listing(store)['comments'] if c['finding_id']==row['id']]
         comments+=additions
-        if not comments:raise Invalid('Add feedback to the current brief before revising.')
+        if not comments and not evaluation:raise Invalid('Add feedback to the current brief before revising.')
         jobs[0]['revision']={'finding_id':row['id'],'brief':json.loads(row['payload']),'comments':comments[-12:]}
+        if evaluation:
+            if row['id']!=evaluation['finding_id']:raise Invalid('A newer brief exists. Review that version before requesting another revision.')
+            jobs[0]['revision']['evaluations']=evaluation
     rid=uuid.uuid4().hex
     with store.db:
         store.db.execute('BEGIN IMMEDIATE')
+        if evaluation:
+            for old in store.db.execute('SELECT id,payload FROM research_runs'):
+                if json.loads(old['payload']).get('evaluation_request')==evaluation.get('request_id',evaluation['group_id']):return old['id']
+            current=store.db.execute('SELECT id FROM finding_versions WHERE candidate_id=? ORDER BY version DESC LIMIT 1',(ids[0],)).fetchone()
+            if not current or current['id']!=evaluation['finding_id']:raise Invalid('The brief changed before revision. Refresh first.')
+        for cid in ids:guard_revision(store,cid)
         if feedback is not None:
             for old in store.db.execute('SELECT id,payload FROM research_runs'):
                 if json.loads(old['payload']).get('feedback_request')==request_id:return old['id']
@@ -141,7 +155,7 @@ def begin(store,ids,revision=False,feedback=None):
         for c in additions:
             store.db.execute('INSERT INTO finding_comments VALUES (?,?,?,?)',(c['id'],c['finding_id'],c['created_at'],json.dumps({k:c[k] for k in ('author','text','section','kind')})))
         check_allowance(store,len(jobs))
-        store.db.execute('INSERT INTO research_runs VALUES (?,?,?,?)',(rid,store.clock(),'RUNNING',json.dumps({'jobs':jobs,'model':cfg['model'],'provider':cfg['provider'],'feedback_request':feedback.get('request_id') if feedback else None})))
+        store.db.execute('INSERT INTO research_runs VALUES (?,?,?,?)',(rid,store.clock(),'RUNNING',json.dumps({'jobs':jobs,'model':cfg['model'],'provider':cfg['provider'],'evaluation_group':evaluation['group_id'] if evaluation else None,'evaluation_request':evaluation.get('request_id',evaluation['group_id']) if evaluation else None,'feedback_request':feedback.get('request_id') if feedback else None})))
     return rid
 
 def research_objective(feed):
@@ -196,6 +210,9 @@ def validate(value,evidence):
         quote=text(o.get('quote'),'quote',600)
         if o.get('evidence_id')!=evidence['id']:raise Invalid('Citation check failed: the response used the wrong source ID. No brief saved.')
         if quote not in evidence['text']:raise Invalid('Citation check failed: a quote does not exactly match the retrieved source text. No brief saved.')
+    if 'brief_blocks' in value:
+        from .brief_format import validate as validate_blocks
+        value['brief_blocks']=validate_blocks(value['brief_blocks'],evidence,value['action'])
     if 'creative_notes' in value:
         notes=value['creative_notes']
         if not isinstance(notes,dict):raise Invalid('Creative notes must be structured.')
@@ -259,7 +276,7 @@ def execute(data_dir,rid,fetcher=None,caller=None):
                 body=dict(candidate_id=item['id'],base_version=job['base_version'],author='Research agent · '+cfg['model'],
                     headline=result['headline'],source_url=evidence['url'],coverage=coverage,
                     observed='\n\n'.join(o['text'] for o in result['observations']),meaning=result['meaning'],action=result['action'],rationale=result['rationale'],
-                    confidence='Low',gaps=gaps[:3000],next_step=result['next_step'],owner='Admin · review proposed action')
+                    confidence='Low',gaps=gaps[:3000],next_step=result['next_step'],owner='Admin · review proposed action',blocks=result.get('brief_blocks'))
                 fid=findings.save(store,body,agent={'citations':citations,'evidence_id':evidence['id'],'run_id':rid,'model':cfg['model'],'provider':cfg['provider'],
                     'input_hash':hashlib.sha256(json.dumps(packet,sort_keys=True).encode()).hexdigest(),
                     'prompt_hash':hashlib.sha256((ROOT/'prompts/title_research.txt').read_bytes()).hexdigest(),
@@ -267,6 +284,7 @@ def execute(data_dir,rid,fetcher=None,caller=None):
                     'lesson_ids':[x['id'] for x in packet['editorial_lessons']],
                     'revises':job.get('revision',{}).get('finding_id'),
                     'feedback_ids':[x['id'] for x in job.get('revision',{}).get('comments',[])],
+                    'evaluation_ids':[x['id'] for x in job.get('revision',{}).get('evaluations',{}).get('submissions',[])],
                     'creative_notes':result.get('creative_notes'), 'feedback_response':result.get('feedback_response')})
                 job.update(status='COMPLETED',finding_id=fid)
             except Invalid as exc:job.update(status='FAILED',error=str(exc))

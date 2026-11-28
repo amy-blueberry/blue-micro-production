@@ -32,11 +32,15 @@ def save(store,value,agent=None):
     body['success_measure']=text(value.get('success_measure',''),'success measure',1000,optional=body['action']!='PROPOSE_TEST')
     body['disconfirming_result']=text(value.get('disconfirming_result',''),'disconfirming result',1000,optional=body['action']!='PROPOSE_TEST')
     body['status']='AI_DRAFT' if agent else 'EDITORIAL_DRAFT';body['inspection_confirmed']=agent is None
-    if agent:body['agent']=agent
+    if agent:
+        body['agent']=agent
+        if value.get('blocks'):body['blocks']=value['blocks'];body['schema_version']=2
     base=value.get('base_version',0)
     if type(base) is not int:raise Invalid('Refresh before editing this finding.')
     with store.db:
         store.db.execute('BEGIN IMMEDIATE')
+        from .scorecards import guard_revision
+        guard_revision(store,cid)
         latest=store.db.execute('SELECT MAX(version) FROM finding_versions WHERE candidate_id=?',(cid,)).fetchone()[0] or 0
         if base!=latest:raise Invalid('This finding changed. Refresh and edit the latest version.')
         fid=uuid.uuid4().hex

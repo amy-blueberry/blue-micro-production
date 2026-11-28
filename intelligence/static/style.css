@@ -31,3 +31,9 @@ dialog{background:#38323c;color:var(--ink);box-shadow:0 25px 90px #0006}input::p
 
 .research-picker{max-height:320px;overflow:auto}.research-picker [hidden]{display:none}
 .brief-section-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:20px}.brief-section-heading h3{margin:0;flex:1;min-width:160px}.brief-section-heading button{flex-shrink:0;padding:8px 14px}.section-comment{margin-left:12px;border-left:3px solid var(--accent,#9465ed);padding-left:14px}
+
+/* Research evaluations use the existing Bumpp tokens and form controls. */
+.scorecard-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;align-items:start}.scorecard-layout>.panel{min-width:0}.sc-question{padding:20px 0;border-bottom:1px solid var(--border,#514955)}.sc-question textarea{min-height:76px}.sc-question h3{font-size:18px}.sc-tags{margin-top:12px}.sc-tags .inline{display:flex;gap:8px;align-items:center;margin:8px 0}.table-scroll{overflow:auto}#sc-builder fieldset,#sc-form fieldset{min-width:0;border:1px solid #514955;border-radius:10px;padding:16px}#sc-builder input,#sc-builder textarea,#sc-builder select,#sc-form textarea,#sc-form select{max-width:100%;box-sizing:border-box}#sc-builder .form-grid{margin:12px 0}#sc-review-workspace details{overflow-wrap:anywhere}#sc-eval-filters{display:flex;flex-wrap:wrap;align-items:end}#sc-status.errors{color:#ff82a2}
+@media(min-width:1280px){.scorecard-layout{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.sc-brief-picker{display:flex;flex:1;align-items:center;gap:12px;min-width:0}#sc-brief-select{width:100%;max-width:760px;min-width:0}.sc-comment{margin-top:12px}.sc-comment summary{cursor:pointer;color:#c9afff}.sc-comment label{display:block;margin:12px 0}
+@media(max-width:700px){.sc-brief-picker{display:block}.sc-brief-picker select{margin-top:8px}}
