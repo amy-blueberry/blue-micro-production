@@ -4,7 +4,7 @@ let titleSelected=null,titleFilter='all',titleSearch='',titleVersion=null,titleP
 function titleRows(){return state.candidates.filter(c=>c.latest.origin==='catalog_title'||(state.findings||[]).some(f=>f.candidate_id===c.id));}
 function titleJob(cid){return (state.research_agent?.runs||[]).flatMap(r=>r.jobs.map(j=>({...j,created_at:r.created_at}))).filter(j=>j.candidate_id===cid).sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)))[0];}
 function titleStage(c,f=latestFinding(c.id),g=scGroups().find(g=>g.finding_id===f?.id),job=titleJob(c.id)){
- if(job&&['QUEUED','FETCHING','DRAFTING'].includes(job.status))return {key:'running',label:'Research in progress',next:'The agent is gathering evidence or drafting. This page updates automatically.'};
+ if(job&&['QUEUED','FETCHING','DRAFTING'].includes(job.status))return {key:'running',label:'Research in progress',next:'The agent is gathering evidence or drafting. Updates will appear here when they are ready to load.'};
  if(job?.status==='FAILED'&&(!f||job.created_at>=f.created_at))return {key:'failed',label:'Research needs attention',next:'The latest research attempt failed. Any earlier brief and saved reviews are still available.',error:job.error};
  if(!f)return {key:'research',label:'Ready for research',next:'Generate a cited brief from the title page, then review the evidence and recommendation.'};
  if(!g)return {key:'review',label:'Preparing review',next:'The scorecard is being prepared. Refresh the title to check again.'};
@@ -18,7 +18,15 @@ async function openTitle(cid,fid=null){
  try{await scFlush();}catch(e){scMessage(e.message,true);return;}
  titleSelected=cid;titleVersion=fid;scSelected=fid;view='titles';render();
 }
-function titleFingerprint(){const c=state.candidates.find(x=>x.id===titleSelected);return JSON.stringify({candidate:c?.id,findings:state.findings?.filter(f=>f.candidate_id===c?.id).map(f=>f.id),groups:scGroups().filter(g=>g.candidate_id===c?.id),job:titleJob(c?.id)});}
+function titleFingerprint(){
+ const c=state.candidates.find(x=>x.id===titleSelected),job=titleJob(c?.id);
+ // SQLite summaries use 0/1; the review context uses booleans. Compare the
+ // meaning of a status, not its wire representation or object key order.
+ return JSON.stringify({candidate:c?.id,
+  findings:(state.findings||[]).filter(f=>f.candidate_id===c?.id).map(f=>f.id).sort(),
+  groups:scGroups().filter(g=>g.candidate_id===c?.id).map(g=>({id:g.id,finding:g.finding_id,version:g.version_id,required:Number(g.required),completed:Number(g.completed),claimed:!!g.claimed,mine:!!g.mine,assigned:Number(g.assigned)})).sort((a,b)=>a.id.localeCompare(b.id)),
+  job:job?{created_at:job.created_at,status:job.status,error:job.error||null,finding_id:job.finding_id||null}:null});
+}
 function renderTitleWorkspace(){
  const rows=titleRows();if(!titleSelected){const link=new URLSearchParams(location.hash.slice(1));const cid=link.get('title');if(rows.some(c=>c.id===cid)){titleSelected=cid;titleVersion=link.get('brief');}}if(scSelected&&!titleSelected){const f=state.findings.find(f=>f.id===scSelected);titleSelected=f?.candidate_id;titleVersion=f?.id;}
  if(!rows.some(c=>c.id===titleSelected))titleSelected=rows.find(c=>titleStage(c).key==='draft')?.id||rows.find(c=>titleStage(c).key==='review')?.id||rows[0]?.id;
@@ -47,12 +55,17 @@ async function titleDrawContent(){
 function titleRefreshVisible(){
  if(view!=='titles')return;
  if(!$('#title-content')){render();return;}
- const changed=titleFingerprint()!==titleSignature;
- if(changed){
-  if(scDirty||scCorrection||$('#modal').open||$('#title-content').contains(document.activeElement)){
-   const el=$('#title-update');if(el){el.hidden=false;el.innerHTML='The team or research agent has updated this title. <button id="title-refresh">Load updates</button>';$('#title-refresh').onclick=async()=>{try{await scFlush();titleDrawQueue();await titleDrawContent();}catch(e){scMessage(e.message,true);}};}
-  }else{titleDrawQueue();titleDrawContent();}
- }
+ const el=$('#title-update');if(!el)return;
+ if(titleFingerprint()===titleSignature){el.hidden=true;return;}
+ // Reading does not necessarily focus an input. Never replace the title,
+ // expanded evidence, native dropdown, transcript or draft from a timer.
+ if(!el.hidden)return;
+ el.hidden=false;
+ el.innerHTML='An update is available for this title. Your current view is unchanged. <button id="title-refresh">Load updates</button>';
+ $('#title-refresh').onclick=async()=>{
+  if($('#modal').open){scMessage('Finish or close the open dialog before loading updates.');return;}
+  try{await scFlush();titleDrawQueue();await titleDrawContent();}catch(e){scMessage(e.message,true);}
+ };
 }
 function titleSchedule(){clearTimeout(titlePoll);titlePoll=setTimeout(async()=>{if(view!=='titles')return;try{if(!titleBusy){titleBusy=true;await refresh();}}catch(e){toast('Could not refresh team progress. Your draft remains here. '+e.message,true);}finally{titleBusy=false;if(view==='titles')titleSchedule();}},10000);}
 

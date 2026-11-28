@@ -9,7 +9,7 @@ const date=v=>v==null?'Unavailable':new Date(v).toLocaleString(undefined,{month:
 const label=v=>v.replaceAll('_',' ').replace(/\b\w/g,c=>c.toUpperCase());
 function toast(message,error=false){const el=$('#toast');el.textContent=message;el.className=error?'error':'';el.hidden=false;}
 async function api(path,body){const r=await fetch(path,body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json','X-Desk-Token':state.csrf},body:JSON.stringify(body)});const data=await r.json();if(!r.ok)throw Error(data.error||'Request failed.');return data;}
-async function refresh(){clearTimeout(researchPoll);state=await api('/api/state?dataset='+$('#dataset').value);if(selected&&!state.candidates.some(x=>x.id===selected))selected=null;if(!selected&&state.candidates.length)selected=state.candidates[0].id;if(view==='titles'&&document.querySelector('#title-content'))titleRefreshVisible();else if(!(typeof scDirty!=='undefined'&&scDirty)&&!['review','scorecards'].includes(view))render();else if(!document.querySelector('#sc-review-workspace, #sc-builder'))render();if(state.research_agent?.runs.some(r=>r.status==='RUNNING'))researchPoll=setTimeout(()=>refresh().catch(e=>toast(e.message,true)),2500);}
+async function refresh(){clearTimeout(researchPoll);state=await api('/api/state?dataset='+$('#dataset').value);if(selected&&!state.candidates.some(x=>x.id===selected))selected=null;if(!selected&&state.candidates.length)selected=state.candidates[0].id;if(view==='titles'&&document.querySelector('#title-content'))titleRefreshVisible();else if(!(typeof scDirty!=='undefined'&&scDirty)&&!['review','scorecards'].includes(view))render();else if(!document.querySelector('#sc-review-workspace, #sc-builder'))render();if(view!=='titles'&&state.research_agent?.runs.some(r=>r.status==='RUNNING'))researchPoll=setTimeout(()=>refresh().catch(e=>toast(e.message,true)),2500);}
 function openModal(html){if(voiceCleanup){voiceCleanup();voiceCleanup=null;}$('#modal-body').innerHTML=html;$('#modal').showModal();}
 function render(){
   if(state.evaluations?.enabled&&['findings','review'].includes(view))view='titles';
@@ -206,7 +206,7 @@ function researchConnectionForm(){
 }
 async function startResearch(ids,revision=false){
  if(!state.research_agent.model_configured||!state.research_agent.firecrawl_configured){researchConnectionForm();return;}
- try{await api('/api/research/start',{candidate_ids:ids,revision});$('#modal').close();await refresh();toast('Research started. Progress updates automatically; completed drafts appear in the title workspace.');}catch(err){toast(err.message,true);}
+ try{await api('/api/research/start',{candidate_ids:ids,revision});$('#modal').close();await refresh();toast('Research started. When the title changes, choose Load updates to see the new progress or brief.');}catch(err){toast(err.message,true);}
 }
 function researchBatchForm(){
  const items=state.candidates.filter(c=>c.latest.origin==='catalog_title').sort((a,b)=>a.latest.title.localeCompare(b.latest.title));

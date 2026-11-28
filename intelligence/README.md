@@ -241,7 +241,7 @@ Validation commands: `python3 -m unittest discover -s intelligence/tests -q`, `n
 
 ### Unified title workspace
 
-Start in **Title workspace**. Choose a title, read the compact brief, and select **Start my review**. Each scorecard question has guidance and relevant evidence beside it. Drafts save automatically; **Submit scorecard** completes your review. If a second reviewer is required, the page explains who needs to act next and refreshes team progress without discarding your edits.
+Start in **Title workspace**. Choose a title, read the compact brief, and select **Start my review**. Each scorecard question has guidance and relevant evidence beside it. Drafts save automatically; **Submit scorecard** completes your review. If a second reviewer is required, the page explains who needs to act next and checks team progress in the background. When something changes, select **Load updates**; the page does not replace the brief while you are reading or editing.
 
 **Talk through all feedback** accepts dictated or typed notes. Assign each note to a question or explicitly omit it before insertion; select answers and reason tags yourself. Once all required reviews are complete, reconcile differences and use **Revise using these labels**. Existing versions and reviews remain in the same title workspace. Share the title URL to send a teammate directly to that title; a selected historical version is included in the link.
 
