@@ -1,6 +1,6 @@
 # Bumpp operating structure
 
-Updated November 28, 2026. Bumpp Intelligence includes research, feedback and team-hosting code. See [implementation status](IMPLEMENTATION_STATUS.md) and the [runnable workbench](../../intelligence/README.md) for capability boundaries. The first [research scorecards and evaluation](RESEARCH_SCORECARD_PLAN.md) implementation is available locally; production rollout remains pending. The earlier JSON contracts and Miro maps describe target workflows rather than a live deployment inventory. Episode production remains inactive.
+Updated November 28, 2026. Bumpp Intelligence includes research, feedback and team-hosting code. See [implementation status](IMPLEMENTATION_STATUS.md) and the [runnable workbench](../../intelligence/README.md) for capability boundaries. The first [research scorecards and evaluation](RESEARCH_SCORECARD_PLAN.md) implementation is deployed for team testing. The earlier JSON contracts and Miro maps describe target workflows rather than a live deployment inventory. Episode production remains inactive.
 
 ## Visual entry points
 
@@ -12,7 +12,7 @@ All three are sections of the same Miro board. Links focus the appropriate secti
 
 ## Specification hierarchy
 
-- [Research scorecard implementation plan](RESEARCH_SCORECARD_PLAN.md): compact cited briefs, editable scorecards, independent paired reviews, evaluation metrics and structured feedback; implemented locally November 28; see status for remaining rollout work.
+- [Research scorecard implementation plan](RESEARCH_SCORECARD_PLAN.md): compact cited briefs, editable scorecards, independent paired reviews, evaluation metrics and structured feedback; deployed November 28; see status for remaining team-pilot checks.
 - [Supplied source specification](references/README.md): source provenance; the original internal attachment is not distributed here.
 - [Content intelligence playbook](CONTENT_INTELLIGENCE_PLAYBOOK.md): DISCOVER → DECODE → CREATE/TEST → LEARN; audience design, limits and decision rules.
 - [Feed registry](intelligence_feeds.json): nine dynamic external feeds and one internal learning feed.

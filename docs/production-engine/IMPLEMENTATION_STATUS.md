@@ -14,9 +14,9 @@ Updated November 28, 2026 from repository inspection. The [workbench](../../inte
 | Versioned briefs, accept/dismiss and revision | Implemented | Immutable versions and stale-edit checks; accepting does not launch production |
 | Section feedback and whole-brief voice comments | Implemented | Browser dictation support varies; users review proposed assignments before saving |
 | Lasting editorial lessons | Implemented | Approved feed-scoped lessons enter research context; no automatic fine-tuning or framework replacement |
-| Structured research scorecards and Evals | Implemented locally | Version-pinned labels, completed-group metrics, filtered CSV; not deployed |
-| Modular scorecard builder | Implemented locally | All authenticated team members may publish immutable versions; stale edits rejected |
-| Two-reviewer evaluation | Implemented locally | One selected brief per block of five requires two distinct reviewers; self-claim, verified hosted identity, blind pending labels |
+| Structured research scorecards and Evals | Deployed November 28 | Version-pinned labels, completed-group metrics, filtered CSV; deployed for team pilot |
+| Modular scorecard builder | Deployed November 28 | All authenticated team members may publish immutable versions; stale edits rejected |
+| Two-reviewer evaluation | Deployed November 28 | One selected brief per block of five requires two distinct reviewers; self-claim, verified hosted identity, blind pending labels |
 | Daily / weekly Markdown digests | Implemented | Separate from per-title research briefs and the proposed evaluation dashboard |
 | Foreground daily worker | Implemented | Runnable process does not establish an active hosted schedule |
 | Dedicated Google Cloud deployment support | Implemented | IAP verification and deployment scripts exist; current server health not rechecked in this update |
@@ -34,17 +34,14 @@ The earlier design's velocity and metric-derived trend scoring are **disabled fo
 
 The proposed 16–19 target and five behavioral cohorts remain strategic hypotheses. Neither synthetic demo results nor AI review constitute audience validation. TEST and DEVELOP_PILOT are recorded recommendations, with execution_authorized=false. Rights, age safety, production budgets and explicit development authorization remain separate gates.
 
-## Local verification and rollout
+## Verification and team pilot
 
-The November 28 implementation adds the scorecard schema, compact brief renderer, Review briefs, Evals and Scorecards screens, and explicit revisions using submitted labels. Existing findings remain authoritative. No production server or real research database was changed in this implementation pass.
+The November 28 implementation adds the scorecard schema, compact brief renderer, Review briefs, Evals and Scorecards screens, and explicit revisions using submitted labels. Existing findings remain authoritative. Application commit `794d4cf` was deployed to the dedicated production server after a restored-database rehearsal; existing research and settings were preserved.
 
 Validation: 78 Python tests pass, including concurrent publishing/submission, blind paired reviews, a hand-counted metrics fixture, correction history, retention cascades and revision provenance. JavaScript scorecard and existing voice interaction checks pass. An isolated browser walkthrough verified gate validation, draft persistence, publication/version pinning, corrections, Evals and whole-brief comment assignment. Desktop and mobile layouts were checked; actual microphone recognition still requires a user/device test.
 
-Before deployment:
+Deployment checks passed on November 28: restored database migrated twice without changing existing research; 78 tests passed on the server runtime; signed synthetic identities verified paired review and feature rollback; service and load balancer are healthy. Public access redirects to Google sign-in, and domain-wide team access remains enabled. See [release record](../../deploy/gcp/README.md#scorecard-release--november-28-2026).
 
-1. Restore a production backup in staging and verify additive schema initialization, existing references, history and retention.
-2. Walk through paired review with two authenticated team accounts and confirm the identity/access boundary.
-3. Check provider budgets and one explicit label-driven revision; test feature rollback with `BUMPP_SCORECARDS_ENABLED=0`.
-4. Deploy the tested release and run the team pilot. Retain the database backup and previous application release.
+The team pilot should now verify two real Google accounts reviewing a paired brief, microphone dictation on the team's browsers, and one explicit provider-backed revision within the existing budget. Release tests used synthetic identities/provider responses; no paid research call or real two-person production review was performed.
 
 Remaining planned work: automatic reviewer-roster allocation, model/prompt comparison filters, scheduled weekly improvement summaries, a frozen 20-packet regression runner, and any automated suitability-based spending rule. Evals already expose model/prompt provenance on returned rows; they do not establish causal improvement or audience appeal. Approved editorial lessons remain a separate human decision, not automatic model training.

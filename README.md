@@ -12,7 +12,7 @@ A local, single-user intelligence pilot is now implemented. Start with the [work
 
 | Document | Purpose |
 | --- | --- |
-| [Research scorecard implementation plan](docs/production-engine/RESEARCH_SCORECARD_PLAN.md) | Local implementation: compact briefs, team labelling, editable scorecards, Evals and measured feedback; rollout pending |
+| [Research scorecard implementation plan](docs/production-engine/RESEARCH_SCORECARD_PLAN.md) | Deployed for team testing: compact briefs, team labelling, editable scorecards, Evals and measured feedback |
 | [Bumpp audience bible](docs/research/07-microdrama-audience-playbook.md) | Primary audience reference for show development and finished-show review, with five cohort profiles |
 | [Research overview](docs/research/README.md) | Scope, provenance, completed work and limitations |
 | [Supplied Bumpp documents](docs/bumpp-reference/README.md) | Audience bible, story framework, ten-show script volume and Roblox theater spec |

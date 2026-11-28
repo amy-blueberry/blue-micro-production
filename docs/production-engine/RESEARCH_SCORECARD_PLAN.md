@@ -1,6 +1,6 @@
 # Research scorecard implementation plan
 
-November 28, 2026. Design baseline. The first implementation is now local and tested; see [implementation status](IMPLEMENTATION_STATUS.md) for delivered scope and remaining rollout work. This document retains the broader target, including items not yet built.
+November 28, 2026. Design baseline. The first implementation is deployed for team testing; see [implementation status](IMPLEMENTATION_STATUS.md) for delivered scope and remaining rollout work. This document retains the broader target, including items not yet built.
 
 The next release should turn the team's review of research briefs into consistent, measurable feedback. A reviewer reads a short cited brief, answers a shared scorecard, adds written or voice notes where needed, and submits. The agent can then revise that exact brief; recurring errors can inform separately reviewed changes to research instructions and editorial memory.
 
@@ -185,4 +185,4 @@ The single-page Discovery export differs from the full project's Discovery page 
 
 The supplied PDF, exported prototypes, sample briefs, fonts and runtime bundles remain outside this repository. Prototype samples are not research results or evaluation baselines. The source spec's claims about feedback not reaching the agent are a diagnosis to test: the current code already loads approved feed-scoped lessons. “No lessons used” alone does not establish a broken feedback path.
 
-The initial local slice now includes immutable definitions, publishing, authenticated reviewer attribution, structured submissions, compact rendering, Evals and explicit revisions. The next release step is a restored-database staging rehearsal and two-account pilot. See [implementation status](IMPLEMENTATION_STATUS.md) for what is already present and [build backlog](BUILD_BACKLOG.md) for the surrounding program.
+The initial local slice now includes immutable definitions, publishing, authenticated reviewer attribution, structured submissions, compact rendering, Evals and explicit revisions. The restored-database rehearsal passed; the next step is the real two-account team pilot. See [implementation status](IMPLEMENTATION_STATUS.md) for what is already present and [build backlog](BUILD_BACKLOG.md) for the surrounding program.

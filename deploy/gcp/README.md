@@ -55,3 +55,23 @@ The initial deployment omitted the cryptography dependency needed for ES256 IAP 
 Hosted configuration now sets `BUMPP_RESEARCH_DAILY_CALLS=25` and `BUMPP_SOURCE_DAILY_PAGES=25`. Existing usage counters are preserved. Both allowances reset at midnight UTC. These are request ceilings, not currency budgets. The Findings dashboard shows both remaining counts. Whole batches are checked before queue creation; workers check again before retrieving a page. Failed provider attempts still consume an attempt. Local defaults remain five model calls and ten pages unless configured.
 
 New research requests now provide numbered, verbatim source passages. The model selects passage IDs; the server inserts the original source text into the citation. Invalid IDs are rejected, and legacy quote responses still require an exact match. This validates source provenance, not whether a claim is logically supported; editorial review remains necessary.
+
+
+## Scorecard release — November 28, 2026
+
+Application commit `794d4cf` deployed as `scorecards-20261128`. The current application path is now a symlink to `/opt/bumpp-intelligence/releases/scorecards-20261128`; the previous code is retained at `/opt/bumpp-intelligence/releases/pre-scorecards-20261128`.
+
+Pre-release checks passed:
+
+- All 78 regression tests on the local machine and on the deployment runtime; JavaScript scorecard/voice checks passed locally.
+- Real ES256 signature verification and two distinct synthetic reviewer identities through the HTTP boundary, including peer-label blindness, identity attribution and feature-disable preservation. These are isolated integration tests, not two real teammates signing in.
+- Consistent production SQLite backup restored into a disposable staging directory, additive migration applied twice, original table rows fingerprinted unchanged, integrity and foreign-key checks passed before and after retention cleanup.
+- A final backup was made with the application stopped and no active jobs. All existing research tables and private connection settings remained unchanged after migration.
+
+Seven current brief versions received review groups; one requires two reviewers. The policy selects one position per five-record block, so a partial block need not itself show exactly 20% coverage. No synthetic reviewer labels were inserted into production.
+
+The service and health endpoint are active; the load balancer reports HEALTHY. Public browser navigation redirects to Google sign-in. The IAP policy still grants `domain:houseofblueberry.com` access. A fresh authenticated production scorecard walkthrough by teammates and real microphone transcription remain team-pilot checks; the automation browser did not have an authenticated session. No paid provider call was used for release verification.
+
+Private rollback data is at `/var/lib/bumpp-intelligence/backups/scorecards-20261128-final/`, including the SQLite backup and previous service settings. Treat it as restricted runtime data, not a Git artifact. Keep only for the rollback window and remove after seven days, alongside the disposable staging restore and redundant preflight snapshot. Existing scheduled disk snapshots remain unchanged.
+
+For a feature-only rollback set `BUMPP_SCORECARDS_ENABLED=0` in the private service environment and restart the service; labels remain stored. For code rollback, stop the service, repoint `current` to the retained previous release, and restart. The schema is additive, so do not restore the older database over newer team work. Full database restore is a separate recovery action that must account for any writes after the backup.

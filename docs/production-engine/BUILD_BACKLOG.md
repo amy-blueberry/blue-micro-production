@@ -1,10 +1,10 @@
 # Production-engine implementation backlog
 
-Updated November 28, 2026. The first research-quality slice below is implemented locally and awaiting a staged rollout. The older program tables retain their November 22 scope and are not a current implementation inventory; see [implementation status](IMPLEMENTATION_STATUS.md). Parent specification: [Engine blueprint](ENGINE_BLUEPRINT.md).
+Updated November 28, 2026. The first research-quality slice below is deployed for team testing after the staging checks. The older program tables retain their November 22 scope and are not a current implementation inventory; see [implementation status](IMPLEMENTATION_STATUS.md). Parent specification: [Engine blueprint](ENGINE_BLUEPRINT.md).
 
 ## Next release: research scorecards and feedback measurement
 
-Detailed requirements, compatibility rules and acceptance scenarios: [Research scorecard implementation plan](RESEARCH_SCORECARD_PLAN.md). Confirmed choices: two reviewers on 20% of eligible briefs and publishing available to all authenticated team members. Orders 1–4 and the explicit revision/lesson-provenance path in order 5 are implemented locally, not deployed. Scheduled improvement reporting and a fixed-packet regression runner remain planned.
+Detailed requirements, compatibility rules and acceptance scenarios: [Research scorecard implementation plan](RESEARCH_SCORECARD_PLAN.md). Confirmed choices: two reviewers on 20% of eligible briefs and publishing available to all authenticated team members. Orders 1–4 and the explicit revision/lesson-provenance path in order 5 are deployed for team testing. Scheduled improvement reporting and a fixed-packet regression runner remain planned.
 
 | Order | Deliverable | Owner | Acceptance |
 | --- | --- | --- | --- |
