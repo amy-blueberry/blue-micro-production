@@ -84,10 +84,11 @@ function renderSetup(){
 }
 $('#close-modal').onclick=()=>$('#modal').close();
 $('#dataset').onchange=async()=>{$('#toast').hidden=true;selected=null;search='';feed='';try{await refresh();}catch(err){toast(err.message,true);}};
-document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{view=b.dataset.view;render();});
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{if(!state)return;view=b.dataset.view;render();});
 $('#run').onclick=async()=>{const b=$('#run');b.disabled=true;b.textContent='Working…';try{const result=await api(state.dataset==='demo'?'/api/demo':'/api/collect',{});await refresh();toast(result.status==='COMPLETED'?(state.dataset==='demo'?'Demo data loaded. These are synthetic records.':`Live collection finished: ${result.counts?.refreshed||0} items refreshed. Check Run history for coverage.`):'Collection '+result.status.toLowerCase()+'. See Run history for details.',result.status==='FAILED');}catch(err){toast(err.message,true);render();}};
 $('#privacy').onclick=()=>openModal('<h2>Data & privacy</h2><p>'+ (state.deployment?.hosted?'Records and saved connections are stored on the dedicated Bumpp Intelligence server. Google sign-in controls access.':'Records and saved connections are stored on this computer.') +'</p><p>Collection sends requests to the configured source services. Research sends source text, selected framework context and feedback to the selected OpenAI or Claude provider. Keys are stored privately and never returned in app state.</p><p>Live source records and linked findings expire after 29 days. Durable approved editorial lessons are stored separately. Deleting a candidate removes its linked research, not the original source website.</p><p>Do not store identifiable youth data, private messages or secrets in research notes. Voice dictation may use your browser vendor’s transcription service.</p>');
-refresh().catch(err=>toast(err.message,true));
+// Wait for all deferred UI modules before starting the first state request.
+window.addEventListener('DOMContentLoaded',()=>refresh().catch(err=>toast(err.message,true)),{once:true});
 
 function renderSources(){
   $('#workspace').innerHTML=intelligenceUniverse();
