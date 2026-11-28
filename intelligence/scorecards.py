@@ -198,8 +198,10 @@ def summary(store,dataset,actor):
     sync_groups(store,dataset)
     return dict(enabled=True,identity=actor,local_fixture=actor.startswith('local:'),groups=[dict(r) for r in store.db.execute('''SELECT g.*,f.candidate_id,f.version AS brief_version,
         (SELECT count(*) FROM sc_submissions s WHERE s.group_id=g.id) AS completed,
-        EXISTS(SELECT 1 FROM sc_submissions s WHERE s.group_id=g.id AND s.reviewer=?) AS mine
-        FROM sc_groups g JOIN finding_versions f ON f.id=g.finding_id JOIN candidates c ON c.id=f.candidate_id WHERE c.dataset=? ORDER BY g.created_at,g.ordinal''',(actor,dataset))])
+        EXISTS(SELECT 1 FROM sc_submissions s WHERE s.group_id=g.id AND s.reviewer=?) AS mine,
+        EXISTS(SELECT 1 FROM sc_assignments a WHERE a.group_id=g.id AND a.reviewer=?) AS claimed,
+        (SELECT count(*) FROM sc_assignments a WHERE a.group_id=g.id) AS assigned
+        FROM sc_groups g JOIN finding_versions f ON f.id=g.finding_id JOIN candidates c ON c.id=f.candidate_id WHERE c.dataset=? ORDER BY g.created_at,g.ordinal''',(actor,actor,dataset))])
 
 
 def context(store,fid,actor,claim=False):

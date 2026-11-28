@@ -1,0 +1,103 @@
+'use strict';
+// One title identity links discovery, immutable brief versions and their evaluations.
+let titleSelected=null,titleFilter='all',titleSearch='',titleVersion=null,titlePoll=null,titleSignature='',titleBusy=false;
+function titleRows(){return state.candidates.filter(c=>c.latest.origin==='catalog_title'||(state.findings||[]).some(f=>f.candidate_id===c.id));}
+function titleJob(cid){return (state.research_agent?.runs||[]).flatMap(r=>r.jobs.map(j=>({...j,created_at:r.created_at}))).filter(j=>j.candidate_id===cid).sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)))[0];}
+function titleStage(c,f=latestFinding(c.id),g=scGroups().find(g=>g.finding_id===f?.id),job=titleJob(c.id)){
+ if(job&&['QUEUED','FETCHING','DRAFTING'].includes(job.status))return {key:'running',label:'Research in progress',next:'The agent is gathering evidence or drafting. This page updates automatically.'};
+ if(job?.status==='FAILED'&&(!f||job.created_at>=f.created_at))return {key:'failed',label:'Research needs attention',next:'The latest research attempt failed. Any earlier brief and saved reviews are still available.',error:job.error};
+ if(!f)return {key:'research',label:'Ready for research',next:'Generate a cited brief from the title page, then review the evidence and recommendation.'};
+ if(!g)return {key:'review',label:'Preparing review',next:'The scorecard is being prepared. Refresh the title to check again.'};
+ if(g.completed>=g.required)return {key:'complete',label:'Reviews complete',next:'Read the team’s labels. If changes are needed, give revision direction and create the next version.'};
+ if(g.mine)return {key:'waiting',label:'Waiting for second review',next:'Your review is saved. Another teammate must submit before labels can be compared or used for revision.'};
+ if(g.claimed)return {key:'draft',label:'Your review in progress',next:'Continue your scorecard. Your answers save automatically; submit when the review is complete.'};
+ if(g.assigned>=g.required)return {key:'waiting',label:'Team review in progress',next:'The review places are already taken. You can read the brief while the assigned teammates finish.'};
+ return {key:'review',label:g.completed?'Second review needed':'Ready for review',next:'Start your review. Check each answer against the evidence; explain any No with a comment and a reason tag.'};
+}
+async function openTitle(cid,fid=null){
+ try{await scFlush();}catch(e){scMessage(e.message,true);return;}
+ titleSelected=cid;titleVersion=fid;scSelected=fid;view='titles';render();
+}
+function titleFingerprint(){const c=state.candidates.find(x=>x.id===titleSelected);return JSON.stringify({candidate:c?.id,findings:state.findings?.filter(f=>f.candidate_id===c?.id).map(f=>f.id),groups:scGroups().filter(g=>g.candidate_id===c?.id),job:titleJob(c?.id)});}
+function renderTitleWorkspace(){
+ const rows=titleRows();if(!titleSelected){const link=new URLSearchParams(location.hash.slice(1));const cid=link.get('title');if(rows.some(c=>c.id===cid)){titleSelected=cid;titleVersion=link.get('brief');}}if(scSelected&&!titleSelected){const f=state.findings.find(f=>f.id===scSelected);titleSelected=f?.candidate_id;titleVersion=f?.id;}
+ if(!rows.some(c=>c.id===titleSelected))titleSelected=rows.find(c=>titleStage(c).key==='draft')?.id||rows.find(c=>titleStage(c).key==='review')?.id||rows[0]?.id;
+ $('#workspace').innerHTML=`<details class="title-picker panel" ${window.innerWidth>=800?'open':''}><summary>Choose a title · ${rows.length} available</summary><div class="tools"><label>Find a title<input id="title-search" type="search" placeholder="Search title or publisher" value="${esc(titleSearch)}"></label><label>Work to do<select id="title-filter"><option value="all">All titles</option><option value="research">Needs research</option><option value="review">Ready for review</option><option value="draft">My unfinished reviews</option><option value="waiting">Waiting for the team</option><option value="complete">Reviews complete</option><option value="failed">Research errors</option><option value="running">Research in progress</option></select></label><button id="title-batch">Research a small batch</button>${state.research_agent?.allowance?`<small class="muted">${state.research_agent.allowance.model_remaining} research requests remaining today</small>`:''}</div><div id="title-queue"></div></details><section id="title-content" aria-label="Selected title"></section>`;
+ $('#title-filter').value=titleFilter;
+ $('#title-search').oninput=e=>{titleSearch=e.target.value;titleDrawQueue();};
+ $('#title-filter').onchange=e=>{titleFilter=e.target.value;titleDrawQueue();};
+ $('#title-batch').onclick=researchBatchForm;
+ titleDrawQueue();titleDrawContent();titleSchedule();
+}
+function titleDrawQueue(){
+ const rows=titleRows().filter(c=>(titleFilter==='all'||titleStage(c).key===titleFilter)&&`${c.latest.title} ${c.latest.channel_name}`.toLowerCase().includes(titleSearch.toLowerCase()));
+ $('#title-queue').innerHTML=`<div class="title-select-row"><label>Title · ${rows.length} matching<select id="title-select"><option value="">Choose a title…</option>${rows.map(c=>`<option value="${esc(c.id)}" ${c.id===titleSelected?'selected':''}>${esc(c.latest.title)} — ${esc(titleStage(c).label)}</option>`).join('')}</select></label><span class="muted">${rows.length?'Select a title to see its brief, evidence and review.':'No titles match. Try another filter or add sources in Discovery inbox.'}</span></div>`;
+ $('#title-select').onchange=async e=>{const id=e.target.value;if(!id)return;await openTitle(id);};
+}
+async function titleDrawContent(){
+ const epoch=++scEpoch,c=state.candidates.find(x=>x.id===titleSelected);scContext=null;scDraft=null;
+ if(!c){$('#title-content').innerHTML='<div class="panel empty"><h2>Start with a title</h2><p>Add sources and collect title leads in Discovery inbox. A researched title will have a brief and a review scorecard here.</p><button id="title-discover" class="primary">Open discovery inbox</button></div>';$('#title-discover').onclick=()=>{view='inbox';render();};return;}
+ const history=state.findings.filter(f=>f.candidate_id===c.id).sort((a,b)=>b.version-a.version),f=history.find(f=>f.id===titleVersion)||history[0],stage=titleStage(c,f),old=!!f&&f.id!==history[0]?.id;
+ scSelected=f?.id||null;const link=new URLSearchParams({title:c.id});if(titleVersion&&f)link.set('brief',f.id);window.history.replaceState(null,'','#'+link.toString());titleSignature=titleFingerprint();
+ $('#title-content').innerHTML=`<div class="title-heading"><div><span class="chip">${esc(stage.label)}</span><h2>${esc(c.latest.title)}</h2><p class="muted">${esc(c.latest.channel_name)} · ${esc(c.latest.feed_ids?.join(' · '))}</p></div>${history.length?`<label>Brief version<select id="title-version">${history.map((x,i)=>`<option value="${esc(x.id)}" ${x.id===f.id?'selected':''}>v${x.version}${i===0?' · Latest':''} · ${date(x.created_at)}</option>`).join('')}</select></label>`:''}</div><ol class="title-steps" aria-label="Title workflow"><li class="${f?'done':'current'}">1. Research</li><li class="${stage.key==='complete'?'done':f?'current':''}">2. Review the brief</li><li class="${stage.key==='complete'?'current':''}">3. Decide what changes</li></ol><div class="callout"><div id="title-next"><b>Next: </b>${esc(stage.next)}${stage.error?`<p class="errors">${esc(stage.error)}</p>`:''}${old?'<p>You are viewing an earlier version. New revisions must start from the latest brief.</p>':''}</div>${f?'<div class="actions"><button id="title-jump-review">Go to scorecard</button><button id="title-jump-brief">Read brief</button></div>':''}</div><div id="title-update" role="status" hidden></div><div id="sc-review-workspace">${f?'<p role="status">Loading brief and scorecard…</p>':`<div class="panel detail"><h3>What research will produce</h3><p>A cited brief covering suitability, recommendation, claims, trend evidence, story angle and evidence gaps. Title-page research does not inspect full episodes.</p><a href="${esc(c.latest.url)}" target="_blank" rel="noreferrer">Open original title ↗</a><div class="actions"><button id="title-research" class="primary" ${stage.key==='running'?'disabled':''}>${stage.key==='failed'?'Retry research':'Research this title'}</button><button id="title-connect">Research connection</button></div></div>`}</div><details class="section"><summary>Discovery and earlier records</summary><p>Discovered ${date(c.latest.observed_at)} · ${esc(c.latest.inspection||'Title listing')}</p>${(c.latest.listings||[]).map(o=>`<p>${esc(o.section)}: ${esc(o.excerpt)}</p>`).join('')}${(c.notes||[]).map(n=>`<p>${esc(n.author)}: ${esc(n.text)}</p>`).join('')}${history.map(x=>`<p>Brief v${x.version} · ${esc(x.author)} · ${date(x.created_at)}</p>`).join('')}${(state.research_agent?.reviews||[]).filter(r=>history.some(f=>f.id===r.finding_id)).map(r=>`<p>Earlier editorial decision: ${esc(r.status)} · ${esc(r.note||'')}. Separate from scorecard completion.</p>`).join('')}</details>`;
+ if($('#title-version'))$('#title-version').onchange=e=>openTitle(c.id,e.target.value);
+ if(!f){$('#title-research').onclick=()=>startResearch([c.id]);$('#title-connect').onclick=researchConnectionForm;return;}
+ try{const ctx=await api('/api/evaluations/context?finding_id='+encodeURIComponent(f.id));if(epoch!==scEpoch||view!=='titles')return;scContext=ctx;scCorrection=null;scDraft=structuredClone(ctx.submission?.answers||ctx.draft||{answers:{},decision:null});scDraft.answers??={};scDirty=false;scDrawReview();$('#title-jump-review').onclick=()=>{$('.sc-review').scrollIntoView({block:'start',behavior:'smooth'});};$('#title-jump-brief').onclick=()=>{$('.sc-brief').scrollIntoView({block:'start',behavior:'smooth'});};if(old&&$('#sc-revise')){$('#sc-revise').disabled=true;$('#sc-revise').title='Select the latest brief version to revise.';}}catch(e){if(epoch===scEpoch&&view==='titles')$('#sc-review-workspace').textContent=e.message;}
+}
+function titleRefreshVisible(){
+ if(view!=='titles')return;
+ if(!$('#title-content')){render();return;}
+ const changed=titleFingerprint()!==titleSignature;
+ if(changed){
+  if(scDirty||scCorrection||$('#modal').open||$('#title-content').contains(document.activeElement)){
+   const el=$('#title-update');if(el){el.hidden=false;el.innerHTML='The team or research agent has updated this title. <button id="title-refresh">Load updates</button>';$('#title-refresh').onclick=async()=>{try{await scFlush();titleDrawQueue();await titleDrawContent();}catch(e){scMessage(e.message,true);}};}
+  }else{titleDrawQueue();titleDrawContent();}
+ }
+}
+function titleSchedule(){clearTimeout(titlePoll);titlePoll=setTimeout(async()=>{if(view!=='titles')return;try{if(!titleBusy){titleBusy=true;await refresh();}}catch(e){toast('Could not refresh team progress. Your draft remains here. '+e.message,true);}finally{titleBusy=false;if(view==='titles')titleSchedule();}},10000);}
+
+// Fallback help is tied to the exact original wording; edited questions use their
+// published helper text. This never changes a published scorecard definition.
+const titleQuestionHelp={
+ 'Is the suitability label supported by the evidence?':'Compare the suitability statement with a source rating or quoted content descriptor. A title or genre alone does not establish suitability.',
+ 'Can the story work without mature themes?':'Consider whether the underlying conflict still works if mature content is removed. Example: a conflict about trust may survive; a premise that depends on explicit content may not. A No ends this scorecard and selects Drop.',
+ 'Is the source first-hand?':'Check who published the evidence. An official title page is first-hand for its synopsis; a third-party summary is not.',
+ 'Can this source type establish a trend?':'Look for measured change over time or a dated comparison. An official catalog page can describe a show without establishing that it is trending.',
+ 'Is every factual claim supported by its cited passage?':'Open each supporting passage. Check that it supports the entire claim, including numbers, dates and causal wording.',
+ 'Does the brief contain dated trend evidence?':'Look for an observation date, a metric and a comparison period. If none was collected, answer No and explain that trend data is missing; this records the evidence gap rather than inventing momentum.',
+ 'Does the recommendation follow from the evidence?':'Check whether the proposed action is justified by what was inspected. A promising synopsis can support further research; it cannot by itself prove audience demand.',
+ 'Does the confidence match the evidence?':'Compare the confidence with the scope of inspection and the stated gaps. Specific uncertainty is more useful than confident claims based on a synopsis.',
+ 'Is the theme relevant to Roblox players and gamers?':'Look for a specific connection to the intended audience or social world. Treat creative relevance as your editorial judgment, not proof of demand.',
+ 'Could this work in a format Bumpp can make today?':'Check cast, locations, visual demands and episode structure against current production capabilities. Explain any practical constraint.',
+ 'Is the story angle specific enough to brief a writer?':'Look for a character, a desire, an obstacle and a consequential choice. “Secrets drive engagement” is too vague; name the relationship and the choice.',
+ 'Are the stated gaps the real decision blockers?':'Ask whether filling these gaps could change the recommendation. Use N/A only when this question genuinely does not apply, not when evidence is missing.',
+ 'Is this brief ready for a greenlight discussion as written?':'Could the team discuss a concrete story opportunity, its evidence and its risks without asking the researcher to rewrite the brief? Yes allows discussion; it does not start production.'
+};
+function titleHelp(q){return q.helper||titleQuestionHelp[q.text]||'Use the evidence in the brief to answer this question. Explain a No with a specific correction and a reason tag.';}
+function titleEvidenceFor(q,f){
+ const b=f.blocks,s=q.section?.toLowerCase(),citations=f.agent?.citations||[];
+ const passages=xs=>xs.length?xs.map(c=>`<p>${esc(c.text||'Source passage')}</p><blockquote>${esc(c.quote)}</blockquote><a href="${esc(c.url)}" target="_blank" rel="noreferrer">Source · ${date(c.retrieved_at)} ↗</a>`).join(''):'<p>No linked passages are available in this brief. Use the original source to check the claim.</p>';
+ let content;
+ if(s==='suitability')content=`<p>${esc(b?.suitability?.summary||'Suitability unverified.')}</p>${passages(b?.suitability?.citations||[])}`;
+ else if(s==='source'||s==='claims')content=`<p><b>Inspection:</b> ${esc(f.coverage)}</p>${passages(citations)}<p>Search, video-view and discussion trends were not collected by this title-page workflow.</p>`;
+ else if(s==='recommendation')content=`<p>${esc(b?.recommendation?.reason||f.rationale)}</p><p>${esc(f.confidence)} confidence · ${esc(f.coverage)}</p>`;
+ else if(s==='story')content=b?.story_angle?Object.entries(b.story_angle).map(([k,v])=>`<p><b>${esc(label(k))}:</b> ${esc(v)}</p>`).join(''):`<p>${esc(f.meaning)}</p>`;
+ else if(s==='gaps')content=`<p>${esc(f.gaps)}</p><p><b>Proposed next step:</b> ${esc(f.next_step)}</p>`;
+ else content=`<p>${esc(f.rationale)}</p><p><b>Evidence gaps:</b> ${esc(f.gaps)}</p><p>Read all six brief sections before making this judgment.</p>`;
+ return `<details class="sc-evidence"><summary>Evidence for this question</summary>${content}</details>`;
+}
+function scVoiceAssignments(rows){
+ const pending=rows.filter(r=>!r.target).length,omitted=rows.filter(r=>r.target==='omit').length,assigned=rows.length-pending-omitted;
+ return {pending,omitted,assigned,canInsert:pending===0&&assigned>0};
+}
+
+function titleSyncReviewState(){
+ if(!scContext||!$('#title-next'))return;
+ const g=scGroups().find(g=>g.finding_id===scContext.group.finding_id);if(!g)return;
+ g.claimed=scContext.claimed;g.assigned=scContext.assignments.length;g.completed=scContext.completed;if(!scCorrection)g.mine=!!scContext.submission;
+ const c=state.candidates.find(c=>c.id===titleSelected),f=state.findings.find(f=>f.id===scSelected);if(!c||!f)return;
+ const stage=titleStage(c,f,g),old=latestFinding(c.id)?.id!==f.id;
+ $('#title-next').innerHTML=`<b>Next: </b>${esc(stage.next)}${stage.error?`<p class="errors">${esc(stage.error)}</p>`:''}${old?'<p>You are viewing an earlier version. Select the latest version before revising.</p>':''}`;
+ const chip=$('.title-heading .chip');if(chip)chip.textContent=stage.label;
+ titleDrawQueue();titleSignature=titleFingerprint();
+}

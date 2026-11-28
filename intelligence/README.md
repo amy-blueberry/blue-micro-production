@@ -238,3 +238,11 @@ After all reviews finish, **Revise using these labels** sends the exact structur
 The additive schema is initialized by the app and pinned at `scorecards_schema=1`. Dependent reviews follow existing brief deletion/retention cascades; published definitions remain. `BUMPP_SCORECARDS_ENABLED=0` hides the feature and blocks its routes without deleting stored labels. Back up and restore-test production data before rollout. Application commit `794d4cf` was deployed November 28 after the restore rehearsal and server tests. See the deployment release record for verification boundaries and rollback.
 
 Validation commands: `python3 -m unittest discover -s intelligence/tests -q`, `node intelligence/tests/test_scorecards_ui.cjs`, and `node intelligence/tests/test_voice.cjs`. The local build passed 78 Python tests and the JavaScript checks, with a synthetic browser walkthrough at desktop/mobile widths. Browser microphone recognition itself still needs a real-device check. Scheduled improvement summaries, model/prompt comparison filters and the fixed-20 regression runner remain follow-up work.
+
+### Unified title workspace
+
+Start in **Title workspace**. Choose a title, read the compact brief, and select **Start my review**. Each scorecard question has guidance and relevant evidence beside it. Drafts save automatically; **Submit scorecard** completes your review. If a second reviewer is required, the page explains who needs to act next and refreshes team progress without discarding your edits.
+
+**Talk through all feedback** accepts dictated or typed notes. Assign each note to a question or explicitly omit it before insertion; select answers and reason tags yourself. Once all required reviews are complete, reconcile differences and use **Revise using these labels**. Existing versions and reviews remain in the same title workspace. Share the title URL to send a teammate directly to that title; a selected historical version is included in the link.
+
+The **Quality dashboard** retains the versioned evaluation metrics. **Scorecards** retains the modular editor, with unsaved-change protection and a confirmation before publishing a new version. Research and review statuses are distinct from an earlier editorial Accept/Dismiss decision; those earlier records remain available under the title's history.

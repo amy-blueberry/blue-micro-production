@@ -96,6 +96,21 @@ class ScorecardTests(unittest.TestCase):
         with self.assertRaises(Invalid):sc.revision_packet(self.s,fid,'a@example.com')
         packet=sc.revision_packet(self.s,fid,'a@example.com','Check claim five against its passage.')
         self.assertEqual(len(packet['submissions']),2)
+    def test_workspace_summary_exposes_only_own_assignment_state(self):
+        fid=next(fid for fid in self.ids if sc.group(self.s,fid)['required']==2)
+        p=self.payload(fid)
+        p['answers']['q05']=dict(value='no',comment='PRIVATE DRAFT',tags=['Unsupported claim'])
+        sc.save_labels(self.s,fid,'a@example.com',p)
+        a=next(g for g in sc.summary(self.s,'live','a@example.com')['groups'] if g['finding_id']==fid)
+        b=next(g for g in sc.summary(self.s,'live','b@example.com')['groups'] if g['finding_id']==fid)
+        self.assertTrue(a['claimed']);self.assertFalse(a['mine'])
+        self.assertFalse(b['claimed']);self.assertFalse(b['mine']);self.assertEqual(b['assigned'],1)
+        self.assertNotIn('PRIVATE DRAFT',json.dumps(b))
+        p['draft_revision']=1
+        sc.save_labels(self.s,fid,'a@example.com',p,True)
+        a=next(g for g in sc.summary(self.s,'live','a@example.com')['groups'] if g['finding_id']==fid)
+        self.assertTrue(a['mine']);self.assertEqual(a['completed'],1)
+
     def test_hand_counted_ten_submission_metrics_and_csv(self):
         # 6 single-review + 2 paired-review briefs = ten submissions.
         singles=[f for f in self.ids if sc.group(self.s,f)['required']==1][:6]

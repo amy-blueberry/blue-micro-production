@@ -8,3 +8,21 @@ vm.runInContext(`scDraft.answers.b.comment='';`,ctx);assert.equal(ctx.scBlockers
 vm.runInContext(`scDraft.answers.b.value=null;delete scDraft.answers.c;scDraft.decision=null;`,ctx);
 assert.match(ctx.scBlockers().join(' '),/2 questions/);assert.match(ctx.scBlockers().join(' '),/recommendation/);
 console.log('Scorecard UI gate, validation and decision checks passed');
+
+vm.runInContext(fs.readFileSync('intelligence/static/workspace.js','utf8'),ctx);
+const stage=(group,job=null,brief={id:'f',created_at:'2026-11-28T12:00:00Z'})=>JSON.parse(JSON.stringify(ctx.titleStage({id:'c'},brief,group,job)));
+assert.equal(stage({required:2,completed:1,mine:true}).key,'waiting');
+assert.equal(stage({required:2,completed:1,mine:false,assigned:1}).label,'Second review needed');
+assert.equal(stage({required:2,completed:0,mine:false,assigned:2}).label,'Team review in progress');
+assert.equal(stage({required:1,completed:0,claimed:true}).key,'draft');
+assert.equal(stage({required:1,completed:1,mine:true}).key,'complete');
+assert.equal(stage(null,null,null).key,'research');
+assert.equal(stage({required:1,completed:1},{status:'DRAFTING'}).key,'running');
+assert.equal(stage({required:1,completed:1},{status:'FAILED',created_at:'2026-11-27T12:00:00Z'}).key,'complete');
+assert.equal(stage({required:1,completed:1},{status:'FAILED',created_at:'2026-11-29T12:00:00Z',error:'Quota'}).error,'Quota');
+assert.equal(ctx.scVoiceAssignments([{target:''},{target:'q01'}]).canInsert,false);
+assert.equal(ctx.scVoiceAssignments([{target:'omit'}]).canInsert,false);
+assert.equal(ctx.scVoiceAssignments([{target:'omit'},{target:'q01'}]).canInsert,true);
+assert.equal(ctx.titleHelp({text:'Is the source first-hand?',helper:'Published custom rule'}),'Published custom rule');
+assert.equal(ctx.titleHelp({text:'Custom question',key:'q03'}).includes('official title page'),false);
+console.log('Title workflow, failed retry preservation, explicit voice assignment and versioned guidance checks passed');

@@ -186,3 +186,24 @@ The single-page Discovery export differs from the full project's Discovery page 
 The supplied PDF, exported prototypes, sample briefs, fonts and runtime bundles remain outside this repository. Prototype samples are not research results or evaluation baselines. The source spec's claims about feedback not reaching the agent are a diagnosis to test: the current code already loads approved feed-scoped lessons. “No lessons used” alone does not establish a broken feedback path.
 
 The initial local slice now includes immutable definitions, publishing, authenticated reviewer attribution, structured submissions, compact rendering, Evals and explicit revisions. The restored-database rehearsal passed; the next step is the real two-account team pilot. See [implementation status](IMPLEMENTATION_STATUS.md) for what is already present and [build backlog](BUILD_BACKLOG.md) for the surrounding program.
+
+## Release 1 — unified title workspace (November 28, 2026)
+
+Implementation replaces the separate Findings and Review briefs navigation with **Title workspace**. Discovery inbox remains the collection entry point; each discovered research title opens this same workspace. The sidebar's Evals destination is now labelled **Quality dashboard**.
+
+The team flow is visible in the application:
+
+1. Choose a title; filter by research needed, ready for review, your unfinished reviews, waiting for the team, complete reviews, or research errors.
+2. Read the six-part brief. Original wording, source passages, dates, creative notes, revision explanations and earlier brief versions remain accessible. Older briefs use a compatibility presentation; they are not rewritten or given invented evidence.
+3. Select **Start my review**. Read each question's guidance and expand **Evidence for this question**. A No requires a comment and reason tag; progress and missing requirements stay visible. Draft answers save automatically.
+4. Optionally use **Talk through all feedback**. Review the transcript, assign every note to a question or explicitly omit it, then insert the comments. Voice does not infer answers or tags. Unassigned, blank, skipped-question and oversized notes cannot silently disappear during insertion.
+5. Submit the scorecard. A paired review explicitly waits for the other reviewer. Peer answers remain hidden until both submit. Team progress is checked every ten seconds; active edits are preserved and an update button appears when reloading would interrupt work.
+6. Read the completed reviews, reconcile differences and revise from the labels. Earlier versions remain readable; only the latest version can be revised. The next brief's explanation and count of contributing scorecards appear with its original/development notes.
+
+Title and optional brief-version links survive refresh and can be shared with authorized teammates. On desktop the brief stays beside the questions; on phones, direct brief/scorecard jump buttons and question-local evidence reduce scrolling. The title chooser collapses on small screens.
+
+Published scorecards, the two-reviewer sampling rule, stored research, labels and approved editorial memory are unchanged. UI help uses a published helper when present; fallback guidance matches exact original question wording and does not edit the published version. Scorecard configuration edits now warn before navigation or reload, show unsaved state, and require a publication confirmation explaining which future reviews change.
+
+Verification: 79 Python regression tests, two signed-identity integration checks, JavaScript gate/status/voice tests, and isolated desktop/mobile browser checks. Browser checks covered assigned voice text surviving reload, required No reasons, submission, blind paired review, automatic peer completion, editor draft preservation and title-link persistence. All browser records were synthetic; real microphone accuracy and a real team's usability experience remain pilot checks. No paid research was run for verification.
+
+Follow-on work remains separate: improvement-change tracking, reviewer scheduling/reminders, recurring quality reports and a fixed-evidence baseline/candidate evaluation runner. This release does not retrain a model or automatically change creative frameworks.
