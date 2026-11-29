@@ -15,6 +15,7 @@ Updated November 28, 2026 from repository inspection. The [workbench](../../inte
 | Section feedback and whole-brief voice comments | Implemented | Browser dictation support varies; users review proposed assignments before saving |
 | Lasting editorial lessons | Implemented | Approved feed-scoped lessons enter research context; no automatic fine-tuning or framework replacement |
 | Structured research scorecards and Evals | Deployed November 28 | Version-pinned labels, completed-group metrics, filtered CSV; deployed for team pilot |
+| Research follow-up plans | Deployed November 29 | Manual evidence question, owner and recheck date after completed reviews; no paid schedule |
 | Modular scorecard builder | Deployed November 28 | All authenticated team members may publish immutable versions; stale edits rejected |
 | Two-reviewer evaluation | Deployed November 28 | One selected brief per block of five requires two distinct reviewers; self-claim, verified hosted identity, blind pending labels |
 | Daily / weekly Markdown digests | Implemented | Separate from per-title research briefs and the proposed evaluation dashboard |
