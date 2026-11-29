@@ -110,3 +110,12 @@ Application commit `a3f92c8` is live. The quality dashboard now connects recurri
 All 84 Python regressions and two signed-identity checks passed on the deployment runtime. Four JavaScript suites passed locally. Synthetic browser checks verified comparison (including legacy briefs), issue-linked proposals, explicit approval, retirement persistence, model filtering, desktop/mobile layout and an error-free console. The final comparison-only patch was verified against the staged package; backend files were unchanged from the passing server tests.
 
 Deployment preserved existing team data and settings. Service and traffic-routing checks passed, and public HTTPS returns the expected sign-in redirect. Real team usability, microphone recognition and a provider-backed revision remain pilot checks. No paid research call was used for release verification. Automatic reviewer scheduling, recurring report delivery and the fixed-evidence regression experiment remain separate planned work.
+
+
+## Review layout alignment — November 28, 2026
+
+Application commit `2fa8f66` adds a persistent title queue and adjacent brief/scorecard panels on wide desktop screens. Reviewers can switch between **Guided review** and **All questions** without replacing their draft. Progress, save state and the current next action sit above the panels. Small screens use the same three-step flow with a collapsible title list. Existing validation, independent-review visibility and versioned labels are unchanged.
+
+Verification passed: 96 application tests, three signed-identity tests, five JavaScript verification suites, and isolated desktop/mobile browser checks. Browser checks covered mode switching, draft recovery after reload, preserved scroll and expanded evidence, required No explanations, suitability skips, submission, correction, the revision handoff, title search and navigation out of the workspace. No paid research request or real team label was used for verification. A consistent backup and restore rehearsal passed before activation; service, database and review-worker checks passed afterward. Public HTTPS continues to redirect unauthenticated visitors to sign-in.
+
+This update covers the title review screen. Further visual alignment of the quality dashboard and scorecard editor remains separate work. Authenticated teammate usability and real microphone transcription still need the team pilot.
