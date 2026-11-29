@@ -115,3 +115,5 @@ dialog{background:#38323c;color:var(--ink);box-shadow:0 25px 90px #0006}input::p
 #research-spending-form fieldset{min-width:0;display:grid;gap:14px;border:1px solid var(--line);border-radius:10px;padding:16px}
 #research-spending-form label{display:grid;gap:6px}
 @media(max-width:600px){.research-spending{display:block}.research-spending button{margin-top:10px;max-width:100%}}
+
+.deeper-action{margin:12px 0}.deeper-action .muted{font-size:12px}.scene-insight{border-left:3px solid var(--accent,#9360ff);padding:4px 14px;margin:16px 0}.attention-evidence table{width:100%}#deeper-form details label{display:grid;gap:6px;margin:12px 0}#deeper-form details label.inline{display:flex}

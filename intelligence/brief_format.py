@@ -1,5 +1,6 @@
 """Compact brief blocks; evidence references are selected, never invented."""
 from .core import Invalid, text
+from .enrichment import citation
 
 
 def validate(value,evidence,action):
@@ -17,7 +18,7 @@ def validate(value,evidence,action):
     angle=value.get('story_angle')
     if not isinstance(angle,dict):raise Invalid('Provide the four story-angle lines.')
     return dict(schema_version=2,suitability=dict(verdict=verdict,summary=text(suitability.get('summary'),'Suitability summary',500),
-        citations=[dict(passage_id=i,quote=passages[i],url=evidence['url'],retrieved_at=evidence['observed_at']) for i in ids]),
+        citations=[citation(evidence,i) for i in ids]),
         recommendation=dict(decision={'INVESTIGATE':'PURSUE','WATCH':'PROMISING','REJECT':'DROP'}[action],reason=reason),
         story_angle={k:text(angle.get(k),k,350) for k in ('mechanism','bumpp_application','alternative','unverified')},
-        trend_evidence={k:dict(status='not_collected',reason='This workflow retrieves title-page text, not a dated trend series.') for k in ('search_interest','video_views','discussion_volume')})
+        trend_evidence=dict({k:dict(status='not_collected',reason='No connected measurement for this signal.') for k in ('search_interest','video_views','discussion_volume')},article_attention=evidence.get('attention',dict(status='not_collected',reason='Choose Research deeper to collect article attention.'))))

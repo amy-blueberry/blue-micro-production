@@ -9,7 +9,7 @@ from .store import Store
 from .frameworks import listing as framework_list
 from . import web_collection, findings, research_agent, editorial, scorecards, improvements, experiments, operations, followups, recall, eligibility
 
-STATIC={'/':'index.html','/app.js':'app.js','/scorecards.js':'scorecards.js','/workspace.js':'workspace.js','/improvements.js':'improvements.js','/release2.js':'release2.js','/recall.js':'recall.js','/voice.js':'voice.js','/style.css':'style.css'}
+STATIC={'/':'index.html','/enrichment.js':'enrichment.js','/app.js':'app.js','/scorecards.js':'scorecards.js','/workspace.js':'workspace.js','/improvements.js':'improvements.js','/release2.js':'release2.js','/recall.js':'recall.js','/voice.js':'voice.js','/style.css':'style.css'}
 TYPES={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8'}
 
 def brief_markdown(brief):
@@ -229,7 +229,7 @@ def make_server(data_dir,port=8765):
                 elif path=='/api/research/eligibility':
                     result=eligibility.save(store,self.reviewer(),value)
                 elif path=='/api/research/start':
-                    rid=research_agent.begin(store,value.get('candidate_ids'),revision=value.get('revision') is True)
+                    rid=research_agent.begin(store,value.get('candidate_ids'),revision=value.get('revision') is True,enrichment_options=value.get('enrichment'),actor=self.reviewer())
                     research_agent.launch(data_dir,rid)
                     result={'id':rid,'status':'RUNNING'}
                 elif path=='/api/research/connect':

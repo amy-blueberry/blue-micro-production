@@ -106,7 +106,7 @@ def create(store,actor,value):
         store.db.execute('INSERT INTO exp_tests VALUES (?,?,?,?,?,?)',(eid,store.clock(),actor,'OPEN',json.dumps(body),request))
         for n,source_id in enumerate(order,1):
             evidence=json.loads(store.db.execute('SELECT payload FROM research_evidence WHERE id=?',(source_id,)).fetchone()[0]);info=choices[source_id];s=store.get(info['candidate_id'])['latest']
-            packet=dict(title=s['title'],coverage='Title-page text only. No episodes or audiovisual material inspected.',research_objective=research.research_objective(scope),
+            packet=dict(title=s['title'],coverage=research.enrichment.coverage(evidence),research_objective=research.research_objective(scope),
                 approved_framework={'id':lens['id'],'version':lens['version'],'content':lens['content'][:6000]} if lens else None,
                 audience_context='Bumpp: Roblox-interested young audience. Fit is a hypothesis, not a verified demographic.',known_mature_label=s.get('age_status')=='MATURE_LABEL_REVIEW_REQUIRED',editorial_lessons=editorial.context(store,[feed]),revision=None)
             case=uuid.uuid4().hex
@@ -172,7 +172,7 @@ def execute(data_dir,bid,caller=None,clock=None):
                 store.consume('research_model_calls',research.DAILY_CALLS);tracking['dispatched']=True
                 with store.db:store.db.execute('UPDATE exp_attempts SET payload=? WHERE id=?',(json.dumps(tracking),attempt))
                 result,usage=(caller or research.model_call)(packet,credentials);tracking['usage']=usage;result=research.validate(result,e)
-                result={k:v for k,v in result.items() if k in ('headline','meaning','rationale','gaps','next_step','action','observations','brief_blocks','creative_notes')}
+                result={k:v for k,v in result.items() if k in ('headline','meaning','rationale','gaps','next_step','action','observations','brief_blocks','creative_notes','scene_insights')}
                 payload=dict(result=result,usage=usage,generated_at=store.clock(),input_hash=digest(packet),prompt_hash=digest(credentials['prompt']),evidence_hash=digest(e),provider=cfg['provider'],model=cfg['model'],cost=None,cost_note='Provider tokens recorded; billed currency cost not supplied by this endpoint.')
                 with store.db:
                     store.db.execute("UPDATE exp_outputs SET status='READY',payload=? WHERE id=?",(json.dumps(payload),oid))

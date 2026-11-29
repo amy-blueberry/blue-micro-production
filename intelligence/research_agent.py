@@ -1,4 +1,4 @@
-"""Bounded title-page researcher: fetch, synthesize, validate, queue editorial draft."""
+"""Bounded evidence researcher: collect, synthesize, validate, queue editorial draft."""
 import hashlib
 import json
 import os
@@ -9,7 +9,7 @@ import urllib.request
 import uuid
 from .core import Invalid, ROOT, text, parse_time
 from .store import Store
-from . import findings, frameworks, feeds, web_collection, editorial, eligibility
+from . import findings, frameworks, feeds, web_collection, editorial, eligibility, enrichment
 from .title_extraction import title_url
 
 DEFAULT_MODEL='claude-sonnet-5-5'
@@ -17,6 +17,7 @@ DAILY_CALLS=int(os.environ.get('BUMPP_RESEARCH_DAILY_CALLS','5'))
 SCHEMA='''
 CREATE TABLE IF NOT EXISTS research_runs(id TEXT PRIMARY KEY,created_at TEXT NOT NULL,status TEXT NOT NULL,payload TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS research_evidence(id TEXT PRIMARY KEY,candidate_id TEXT NOT NULL REFERENCES candidates(id) ON DELETE CASCADE,observed_at TEXT NOT NULL,payload TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS research_inputs(run_id TEXT NOT NULL REFERENCES research_runs(id) ON DELETE CASCADE,candidate_id TEXT NOT NULL REFERENCES candidates(id) ON DELETE CASCADE,payload TEXT NOT NULL,PRIMARY KEY(run_id,candidate_id));
 CREATE TABLE IF NOT EXISTS finding_reviews(id TEXT PRIMARY KEY,finding_id TEXT NOT NULL REFERENCES finding_versions(id) ON DELETE CASCADE,created_at TEXT NOT NULL,payload TEXT NOT NULL);
 '''
 
@@ -27,9 +28,10 @@ def initialize(store,recover=False):
             for r in store.db.execute("SELECT * FROM research_runs WHERE status='RUNNING'").fetchall():
                 p=json.loads(r['payload'])
                 for job in p['jobs']:
-                    if job['status'] in ('QUEUED','FETCHING','DRAFTING'):
+                    if job['status'] in ('QUEUED','FETCHING','GATHERING','DRAFTING'):
                         job.update(status='INTERRUPTED',error='App restarted. Explicitly run research again; no automatic retry.')
                 store.db.execute("UPDATE research_runs SET status='INTERRUPTED',payload=? WHERE id=?",(json.dumps(p),r['id']))
+                store.db.execute('DELETE FROM research_inputs WHERE run_id=?',(r['id'],))
 
 PROVIDERS={'anthropic':{'model':DEFAULT_MODEL,'env':'ANTHROPIC_API_KEY'},'openai':{'model':'gpt-4.1','env':'OPENAI_API_KEY'}}
 
@@ -77,11 +79,16 @@ def check_allowance(store,count=1):
         if limits[name]<count:
             raise Invalid('Only %s %s remain today; this batch needs %s. Limits reset at 00:00 UTC. No collection or model request was started.'%(limits[name],label,count))
 
+def public_run(payload):
+    for job in payload.get('jobs',[]):
+        if job.get('enrichment',{}).get('transcript'):job['enrichment']['transcript'].pop('text',None)
+    return payload
+
 def state(store):
     initialize(store);cfg=credentials(store)
     return {'provider':cfg['provider'],'providers':{p:{'configured':bool(credentials(store,p)['key']),'model':credentials(store,p)['model']} for p in PROVIDERS},'model_configured':bool(cfg['key']),'firecrawl_configured':bool(web_collection.credential(store)),
-        'model':cfg['model'],'max_batch':3,'daily_calls':DAILY_CALLS,'allowance':allowance(store),
-        'runs':[dict(id=r['id'],created_at=r['created_at'],status=r['status'],**json.loads(r['payload'])) for r in store.db.execute('SELECT * FROM research_runs ORDER BY created_at DESC,rowid DESC LIMIT 8')],
+        'model':cfg['model'],'deeper':{'searches_remaining':enrichment.remaining(store,'research_searches',enrichment.DAILY_SEARCHES),'max_pages_per_title':4,'max_searches_per_title':2},'max_batch':3,'daily_calls':DAILY_CALLS,'allowance':allowance(store),
+        'runs':[dict(id=r['id'],created_at=r['created_at'],status=r['status'],**public_run(json.loads(r['payload']))) for r in store.db.execute('SELECT * FROM research_runs ORDER BY created_at DESC,rowid DESC LIMIT 8')],
         'reviews':[dict(finding_id=r['finding_id'],created_at=r['created_at'],**json.loads(r['payload'])) for r in store.db.execute('SELECT * FROM finding_reviews ORDER BY created_at DESC,rowid DESC')]}
 
 def review(store,value):
@@ -98,7 +105,7 @@ def review(store,value):
         store.db.execute('INSERT INTO finding_reviews VALUES (?,?,?,?)',(uuid.uuid4().hex,fid,store.clock(),json.dumps({'status':status,'author':author,'note':note})))
     return {'status':status}
 
-def begin(store,ids,revision=False,feedback=None,evaluation=None):
+def begin(store,ids,revision=False,feedback=None,evaluation=None,enrichment_options=None,actor="Team"):
     initialize(store);eligibility.initialize(store)
     if not isinstance(ids,list) or not 1<=len(ids)<=3 or any(not isinstance(i,str) for i in ids) or len(set(ids))!=len(ids):raise Invalid('Choose one to three different titles.')
     from .scorecards import guard_revision
@@ -107,6 +114,8 @@ def begin(store,ids,revision=False,feedback=None,evaluation=None):
     if evaluation:
         for old in store.db.execute('SELECT id,payload FROM research_runs'):
             if json.loads(old['payload']).get('evaluation_request')==evaluation.get('request_id',evaluation['group_id']):return old['id']
+    plan=enrichment.options(enrichment_options,actor)
+    if plan.get('transcript') and len(ids)!=1:raise Invalid('Attach a transcript to one title at a time.')
     additions=[]
     if feedback is not None:
         if not revision:raise Invalid('Whole-brief feedback requires a revision.')
@@ -126,7 +135,7 @@ def begin(store,ids,revision=False,feedback=None,evaluation=None):
         item=store.get(cid);s=item['latest'];parsed=title_url(s.get('url',''))
         if item['dataset']!='live' or s.get('origin')!='catalog_title' or not parsed:raise Invalid('Research currently supports saved A24 and WEBTOON title records.')
         latest=store.db.execute('SELECT MAX(version) FROM finding_versions WHERE candidate_id=?',(cid,)).fetchone()[0] or 0
-        jobs.append({'candidate_id':cid,'title':s['title'],'url':parsed[0],'base_version':latest,'status':'QUEUED'})
+        jobs.append({'candidate_id':cid,'title':s['title'],'url':parsed[0],'base_version':latest,'status':'QUEUED','enrichment':{k:v for k,v in plan.items() if k!='transcript'}})
     if revision:
         if len(jobs)!=1:raise Invalid('Revise one brief at a time.')
         row=store.db.execute('SELECT * FROM finding_versions WHERE candidate_id=? ORDER BY version DESC LIMIT 1',(ids[0],)).fetchone()
@@ -134,7 +143,10 @@ def begin(store,ids,revision=False,feedback=None,evaluation=None):
         comments=[c for c in editorial.listing(store)['comments'] if c['finding_id']==row['id']]
         comments+=additions
         if not comments and not evaluation:raise Invalid('Add feedback to the current brief before revising.')
-        jobs[0]['revision']={'finding_id':row['id'],'brief':json.loads(row['payload']),'comments':comments[-12:]}
+        prior=json.loads(row['payload'])
+        if prior.get('agent',{}).get('enrichment',{}).get('enrichment_version') and plan['mode']=='basic':
+            plan={'mode':'deep'};jobs[0]['enrichment']={'mode':'deep'}
+        jobs[0]['revision']={'finding_id':row['id'],'brief':prior,'comments':comments[-12:]}
         if evaluation:
             if row['id']!=evaluation['finding_id']:raise Invalid('A newer brief exists. Review that version before requesting another revision.')
             jobs[0]['revision']['evaluations']=evaluation
@@ -158,7 +170,9 @@ def begin(store,ids,revision=False,feedback=None,evaluation=None):
         for c in additions:
             store.db.execute('INSERT INTO finding_comments VALUES (?,?,?,?)',(c['id'],c['finding_id'],c['created_at'],json.dumps({k:c[k] for k in ('author','text','section','kind')})))
         check_allowance(store,len(jobs))
+        if plan['mode']=='deep':enrichment.preflight(store,[j['enrichment'] for j in jobs])
         store.db.execute('INSERT INTO research_runs VALUES (?,?,?,?)',(rid,store.clock(),'RUNNING',json.dumps({'jobs':jobs,'model':cfg['model'],'provider':cfg['provider'],'evaluation_group':evaluation['group_id'] if evaluation else None,'evaluation_request':evaluation.get('request_id',evaluation['group_id']) if evaluation else None,'feedback_request':feedback.get('request_id') if feedback else None})))
+        if plan.get('transcript'):store.db.execute('INSERT INTO research_inputs VALUES (?,?,?)',(rid,ids[0],json.dumps(plan['transcript'])))
     return rid
 
 def research_objective(feed):
@@ -206,13 +220,16 @@ def validate(value,evidence):
         if not isinstance(o,dict):raise Invalid('Invalid observation.')
         text(o.get('text'),'observation',1200)
         if 'passage_id' in o:
-            passage=next((p for p in evidence.get('passages',[]) if p['id']==o['passage_id']),None)
-            if not passage or passage['text'] not in evidence['text']:raise Invalid('Citation check failed: invalid source passage selection. No brief saved.')
-            o['quote']=passage['text']
-            o['evidence_id']=evidence['id']
+            o.update(enrichment.citation(evidence,o['passage_id']))
+        else:
+            if evidence.get('enrichment_version'):raise Invalid('Deeper research observations must select a source passage.')
+            o.update(url=evidence.get('url',''),retrieved_at=evidence.get('observed_at'),source_kind='title_page')
         quote=text(o.get('quote'),'quote',600)
         if o.get('evidence_id')!=evidence['id']:raise Invalid('Citation check failed: the response used the wrong source ID. No brief saved.')
         if quote not in evidence['text']:raise Invalid('Citation check failed: a quote does not exactly match the retrieved source text. No brief saved.')
+    if evidence.get('enrichment_version'):
+        value['scene_insights']=enrichment.scene_insights(value.get('scene_insights',[]),evidence)
+    else:value.pop('scene_insights',None)
     if 'brief_blocks' in value:
         from .brief_format import validate as validate_blocks
         value['brief_blocks']=validate_blocks(value['brief_blocks'],evidence,value['action'])
@@ -226,7 +243,7 @@ def validate(value,evidence):
     elif 'feedback_response' in value:value['feedback_response']=text(value['feedback_response'],'feedback response',2000)
     return value
 
-def execute(data_dir,rid,fetcher=None,caller=None):
+def execute(data_dir,rid,fetcher=None,caller=None,searcher=None,attention_transport=None):
     store=Store(data_dir)
     try:
         row=store.db.execute('SELECT payload FROM research_runs WHERE id=?',(rid,)).fetchone()
@@ -257,12 +274,18 @@ def execute(data_dir,rid,fetcher=None,caller=None):
                 # Blank or consent-only responses must not be promoted into findings.
                 compact=body.casefold()
                 if len(body)<1500 and any(x in compact for x in ('access denied','verify you are human','captcha','just a moment')):raise Invalid('Title page returned an access challenge. No brief generated.')
+                if job.get('enrichment',{}).get('mode')=='deep':
+                    job['status']='GATHERING';persist()
+                    plan=dict(job['enrichment'])
+                    supplied=store.db.execute('SELECT payload FROM research_inputs WHERE run_id=? AND candidate_id=?',(rid,item['id'])).fetchone()
+                    if supplied:plan['transcript']=json.loads(supplied[0])
+                    enrichment.enrich(store,item['id'],s['title'],evidence,plan,fetcher,searcher,attention_transport)
                 with store.db:store.db.execute('INSERT INTO research_evidence VALUES (?,?,?,?)',(evidence['id'],item['id'],evidence['observed_at'],json.dumps(evidence)))
                 frameworks.initialize(store)
                 approved=[f for f in frameworks.listing(store) if f['feed_id'] in s['feed_ids'] and f['approvals']]
                 lens=approved[0] if approved else None
                 feed=next((f for f in feeds.listing(store) if f['id'] in s['feed_ids']),{})
-                packet={'title':s['title'],'coverage':'Title-page text only. No episodes or audiovisual material inspected.',
+                packet={'title':s['title'],'coverage':enrichment.coverage(evidence),
                     'evidence':evidence,'research_objective':research_objective(feed),
                     'approved_framework':{'id':lens['id'],'version':lens['version'],'content':lens['content'][:6000]} if lens else None,
                     'audience_context':'Bumpp: Roblox-interested young audience. Fit is a hypothesis, not a verified demographic.',
@@ -276,9 +299,10 @@ def execute(data_dir,rid,fetcher=None,caller=None):
                 job['status']='DRAFTING';persist();store.consume('research_model_calls',DAILY_CALLS)
                 result,usage=(caller or model_call)(packet,cfg);result=validate(result,evidence)
                 if job.get('revision') and not result.get('feedback_response'):raise Invalid('Revision did not explain its response to feedback. No draft saved.')
-                citations=[dict(o,url=evidence['url'],retrieved_at=evidence['observed_at']) for o in result['observations']]
-                coverage='Title-page text retrieved '+evidence['observed_at']+'. No episodes, video or audio inspected.'
-                gaps=result['gaps']+'\nTitle-page evidence alone does not establish audience fit or causal success.'
+                citations=[dict(o,url=o.get('url',evidence['url']),retrieved_at=o.get('retrieved_at',evidence['observed_at'])) for o in result['observations']]
+                coverage=enrichment.coverage(evidence)+' Retrieved '+evidence['observed_at']+'.'
+                gaps=result['gaps']+'\nCollected evidence does not establish target-audience fit or causal success.'
+                if evidence.get('collection_notes'):gaps+='\n'+'\n'.join(evidence['collection_notes'])
                 if not lens:gaps+=' No approved framework was available for this feed; draft frameworks were not used.'
                 if evidence['truncated']:gaps+=' Retrieved text was truncated to 30,000 characters.'
                 body=dict(candidate_id=item['id'],base_version=job['base_version'],author='Research agent · '+cfg['model'],
@@ -293,10 +317,12 @@ def execute(data_dir,rid,fetcher=None,caller=None):
                     'revises':job.get('revision',{}).get('finding_id'),
                     'feedback_ids':[x['id'] for x in job.get('revision',{}).get('comments',[])],
                     'evaluation_ids':[x['id'] for x in job.get('revision',{}).get('evaluations',{}).get('submissions',[])],
+                    'scene_insights':result.get('scene_insights',[]),'enrichment':{k:evidence[k] for k in ('enrichment_version','attention','sources','collection_notes') if k in evidence},
                     'creative_notes':result.get('creative_notes'), 'feedback_response':result.get('feedback_response')})
                 job.update(status='COMPLETED',finding_id=fid)
             except Invalid as exc:job.update(status='FAILED',error=str(exc))
             except Exception:job.update(status='FAILED',error='Research failed unexpectedly. No automatic retry; inspect connection settings.')
+            with store.db:store.db.execute('DELETE FROM research_inputs WHERE run_id=? AND candidate_id=?',(rid,job['candidate_id']))
             persist()
         successes=sum(j['status']=='COMPLETED' for j in payload['jobs'])
         persist('COMPLETED' if successes==len(payload['jobs']) else 'PARTIAL' if successes else 'FAILED')
