@@ -237,7 +237,7 @@ After all reviews finish, **Revise using these labels** sends the exact structur
 
 The additive schema is initialized by the app and pinned at `scorecards_schema=1`. Dependent reviews follow existing brief deletion/retention cascades; published definitions remain. `BUMPP_SCORECARDS_ENABLED=0` hides the feature and blocks its routes without deleting stored labels. Back up and restore-test production data before rollout. Application commit `794d4cf` was deployed November 28 after the restore rehearsal and server tests. See the deployment release record for verification boundaries and rollback.
 
-Validation commands: `python3 -m unittest discover -s intelligence/tests -q`, `node intelligence/tests/test_scorecards_ui.cjs`, and `node intelligence/tests/test_voice.cjs`. The local build passed 78 Python tests and the JavaScript checks, with a synthetic browser walkthrough at desktop/mobile widths. Browser microphone recognition itself still needs a real-device check. Scheduled improvement summaries, model/prompt comparison filters and the fixed-20 regression runner remain follow-up work.
+Validation commands: `python3 -m unittest discover -s intelligence/tests -q`, `node intelligence/tests/test_scorecards_ui.cjs`, and `node intelligence/tests/test_voice.cjs`. The local build passed 78 Python tests and the JavaScript checks, with a synthetic browser walkthrough at desktop/mobile widths. Browser microphone recognition itself still needs a real-device check. Scheduled improvement summaries and the fixed-20 regression runner remain follow-up work; model/prompt filters are now included in Quality & learning.
 
 ### Unified title workspace
 
@@ -246,3 +246,14 @@ Start in **Title workspace**. Choose a title and use **Read brief** to move thro
 **Talk through all feedback** accepts dictated or typed notes. Assign each note to a question or explicitly omit it before insertion; select answers and reason tags yourself. Once all required reviews are complete, reconcile differences and use **Revise using these labels**. Existing versions and reviews remain in the same title workspace. Share the title URL to send a teammate directly to that title; a selected historical version is included in the link.
 
 The **Quality dashboard** retains the versioned evaluation metrics. **Scorecards** retains the modular editor, with unsaved-change protection and a confirmation before publishing a new version. Research and review statuses are distinct from an earlier editorial Accept/Dismiss decision; those earlier records remain available under the title's history.
+
+
+### Quality & learning
+
+Open **Quality dashboard** to review recurring tagged problems, propose and approve lessons for future briefs, or inspect quality measurements. The default window is the last seven UTC dates; filters select scorecard version, feed, reviewer, model, instruction hash and dates. The downloadable Markdown summary and CSV use the same completed-review scope. An unfinished paired review contributes neither peer comments nor aggregate counts.
+
+**Propose a lesson from this issue** links matching completed scorecards to an original editorial instruction. Record the intended effect and how to check it, then explicitly approve the proposal. Approval/retirement history is attributed to the signed-in identity on hosted deployments. Duplicate proposal requests are idempotent; stale approval decisions are rejected. Original instructions remain separate from expiring source evidence. Approved matching lessons use the existing eight-lesson bound; their appearance in a later brief's input record is not evidence of improvement.
+
+In a revised title, **What changed in this version?** compares one section at a time with a retained earlier brief. **What informed this brief?** exposes the recorded labels, comments, lessons, model and instruction version. Original evidence and earlier wording remain intact. Reports, comparisons and lesson decisions make no model calls. These are not automated model training, scheduled reports or the fixed-evidence regression experiment.
+
+Additional verification: `node intelligence/tests/test_improvements_ui.cjs` and `node intelligence/tests/test_workspace_refresh.cjs`. Full current regression count: 84 Python tests, plus two signed-identity integration checks on the deployment runtime.

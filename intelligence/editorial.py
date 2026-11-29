@@ -42,6 +42,9 @@ def propose(store,value):
     if not store.db.execute('SELECT 1 FROM feed_definitions WHERE id=?',(feed,)).fetchone():raise Invalid('Choose an existing feed.')
     body={k:text(value.get(k),k,n) for k,n in [('author',100),('text',1500)]}
     body.update(kind=value['kind'],feed_id=feed)
+    for key in ('expected_effect','success_check'):
+        if value.get(key):body[key]=text(value[key],key.replace('_',' '),1000)
+    if value.get('request_id'):body['request_id']=text(value['request_id'],'Request ID',100)
     evaluation_ids=value.get('evaluation_ids',[])
     if not isinstance(evaluation_ids,list) or len(evaluation_ids)>200 or any(not isinstance(x,str) for x in evaluation_ids):raise Invalid('Choose at most 200 source evaluations.')
     if evaluation_ids:
@@ -53,7 +56,15 @@ def propose(store,value):
         body['evaluation_ids']=list(dict.fromkeys(evaluation_ids))
 
     lid=uuid.uuid4().hex
-    with store.db:store.db.execute('INSERT INTO editorial_lessons VALUES (?,?,?)',(lid,store.clock(),json.dumps(body)))
+    with store.db:
+        store.db.execute('BEGIN IMMEDIATE')
+        if body.get('request_id'):
+            for r in store.db.execute('SELECT id,payload FROM editorial_lessons'):
+                previous=json.loads(r['payload'])
+                if previous.get('request_id')==body['request_id'] and previous['author']==body['author']:
+                    if previous!=body:raise Invalid('This proposal was already saved with different text. Reload it before continuing.')
+                    return r['id']
+        store.db.execute('INSERT INTO editorial_lessons VALUES (?,?,?)',(lid,store.clock(),json.dumps(body)))
     return lid
 
 def decide(store,value):
@@ -61,7 +72,14 @@ def decide(store,value):
     if value.get('status') not in ('APPROVED','RETIRED'):raise Invalid('Choose approve or retire.')
     author=text(value.get('author'),'reviewer',100)
     if not store.db.execute('SELECT 1 FROM editorial_lessons WHERE id=?',(value.get('id'),)).fetchone():raise Invalid('Lesson not found.')
-    with store.db:store.db.execute('INSERT INTO editorial_lesson_events VALUES (?,?,?,?)',(uuid.uuid4().hex,value['id'],store.clock(),json.dumps({'status':value['status'],'author':author})))
+    reason=text(value.get('reason',''),'Decision reason',1000,optional=True)
+    with store.db:
+        store.db.execute('BEGIN IMMEDIATE')
+        prior=store.db.execute('SELECT payload FROM editorial_lesson_events WHERE lesson_id=? ORDER BY rowid DESC LIMIT 1',(value['id'],)).fetchone()
+        current=json.loads(prior['payload'])['status'] if prior else 'DRAFT'
+        if value.get('expected_status') and value['expected_status']!=current:raise Invalid('This lesson changed. Reload it before deciding.')
+        if current==value['status']:return
+        store.db.execute('INSERT INTO editorial_lesson_events VALUES (?,?,?,?)',(uuid.uuid4().hex,value['id'],store.clock(),json.dumps({'status':value['status'],'author':author,'reason':reason})))
 
 def context(store,feed_ids):
     eligible=[x for x in listing(store)['lessons'] if x['status']=='APPROVED' and x['feed_id'] in feed_ids]

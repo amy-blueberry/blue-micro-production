@@ -158,6 +158,7 @@ function scGuideMount(){
  $('#sc-guide-next').onclick=()=>{const active=scGuideQuestions(),i=active.findIndex(q=>q.key===scGuide.question);if(i<active.length-1)scGuideGo('review',active[i+1].key);else scGuideGo('finish');};
  $('#sc-guide-brief').onclick=()=>scGuideGo('read');
  scGuidePaint();
+ if(typeof titleMountLearning==='function')titleMountLearning(state.findings.find(f=>f.id===ctx.group.finding_id));
 }
 function scGuideQuestions(){const answers=scCanonical().answers;return scContext.scorecard.definition.questions.filter(q=>answers[q.key]?.value!=='skipped');}
 function scGuidePaint(){

@@ -7,9 +7,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from .core import COHORTS, Invalid, REPO, ROOT, ROUTES, WEIGHTS, config, now, text
 from .store import Store
 from .frameworks import listing as framework_list
-from . import web_collection, findings, research_agent, editorial, scorecards
+from . import web_collection, findings, research_agent, editorial, scorecards, improvements
 
-STATIC={'/':'index.html','/app.js':'app.js','/scorecards.js':'scorecards.js','/workspace.js':'workspace.js','/voice.js':'voice.js','/style.css':'style.css'}
+STATIC={'/':'index.html','/app.js':'app.js','/scorecards.js':'scorecards.js','/workspace.js':'workspace.js','/improvements.js':'improvements.js','/voice.js':'voice.js','/style.css':'style.css'}
 TYPES={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8'}
 
 def brief_markdown(brief):
@@ -113,7 +113,7 @@ def make_server(data_dir,port=8765):
                             'scheduler':'Not installed; explicit foreground worker available','production_authorized':False},
                         'deployment':{'hosted':bool(hosted),'identity':getattr(self,'identity',None)},'evaluations':evaluation,'now':now()}
                     self.respond(200,scorecards.protect_state(store,body) if scorecards.enabled() else body)
-                elif path.path in ('/api/scorecards','/api/evaluations/context','/api/evals','/api/evals/export'):
+                elif path.path in ('/api/scorecards','/api/evaluations/context','/api/evals','/api/evals/export','/api/evals/report','/api/evals/report/export'):
                     if not scorecards.enabled():raise Invalid('Scorecards are disabled.')
                     params={k:v[0] for k,v in urllib.parse.parse_qs(path.query).items()}
                     if path.path=='/api/scorecards':result=scorecards.catalog(store)
@@ -121,6 +121,11 @@ def make_server(data_dir,port=8765):
                     else:
                         dataset=params.get('dataset','live')
                         if dataset not in ('live','demo'):raise Invalid('Invalid dataset.')
+                        if path.path.startswith('/api/evals/report'):
+                            result=improvements.report(store,dataset,params)
+                            if path.path.endswith('/export'):
+                                return self.respond(200,improvements.markdown(result),'text/markdown; charset=utf-8','bumpp-quality-review.md')
+                            return self.respond(200,result)
                         result=scorecards.evals(store,dataset,params)
                         if path.path.endswith('/export'):
                             return self.respond(200,scorecards.export_csv(result),'text/csv; charset=utf-8','bumpp-evaluations.csv')

@@ -1,5 +1,6 @@
 """Versioned human evaluations. No provider calls or automatic model training."""
 import csv
+import datetime as dt
 import hashlib
 import io
 import json
@@ -296,6 +297,11 @@ def evals(store,dataset,filters):
     vid=filters.get('version_id')
     if not vid:raise Invalid('Choose one scorecard version.')
     card=version(store,vid)['definition'];rows=[]
+    for key in ('from','to'):
+        if filters.get(key):
+            try: dt.date.fromisoformat(filters[key])
+            except (TypeError,ValueError): raise Invalid('Use a valid date for '+key+'.')
+    if filters.get('from') and filters.get('to') and filters['from']>filters['to']:raise Invalid('The start date must come before the end date.')
     for r in store.db.execute('''SELECT s.*,g.finding_id,g.required,g.independent,f.candidate_id,f.version AS brief_version,f.payload AS brief_payload
         FROM sc_submissions s JOIN sc_groups g ON g.id=s.group_id JOIN finding_versions f ON f.id=g.finding_id JOIN candidates c ON c.id=f.candidate_id
         WHERE c.dataset=? AND g.version_id=? AND (SELECT count(*) FROM sc_submissions x WHERE x.group_id=g.id)>=g.required ORDER BY s.created_at DESC,s.id''',(dataset,vid)):
@@ -305,7 +311,10 @@ def evals(store,dataset,filters):
         if filters.get('feed') and filters['feed'] not in item.get('feed_ids',[]):continue
         if filters.get('from') and row['created_at'][:10]<filters['from']:continue
         if filters.get('to') and row['created_at'][:10]>filters['to']:continue
-        row.update(body,title=item.get('title',brief['headline']),feed_ids=item.get('feed_ids',[]),model=brief.get('agent',{}).get('model'),prompt_hash=brief.get('agent',{}).get('prompt_hash'))
+        agent=brief.get('agent',{})
+        if filters.get('model') and (agent.get('model') or 'human')!=filters['model']:continue
+        if filters.get('prompt_hash') and (agent.get('prompt_hash') or 'unrecorded')!=filters['prompt_hash']:continue
+        row.update(body,title=item.get('title',brief['headline']),feed_ids=item.get('feed_ids',[]),model=agent.get('model'),prompt_hash=agent.get('prompt_hash'),provider=agent.get('provider'),lesson_ids=agent.get('lesson_ids',[]))
         rows.append(row)
     metrics={}
     for key in METRICS:
@@ -346,14 +355,14 @@ def evals(store,dataset,filters):
 
 def export_csv(data):
     out=io.StringIO();writer=csv.writer(out)
-    writer.writerow(['finding_id','brief_version','scorecard_version','title','reviewer','submitted_at','decision','question','answer','comment','tags'])
+    writer.writerow(['finding_id','brief_version','scorecard_version','title','reviewer','submitted_at','decision','question','answer','comment','tags','provider','model','prompt_hash'])
     def safe(v):
         s=str(v or '')
         return "'"+s if s.lstrip().startswith(('=','+','-','@')) or s.startswith(('\t','\r','\n')) else s
     for r in data['rows']:
         for q in data['questions']:
             a=r['answers'][q['key']]
-            writer.writerow([safe(x) for x in [r['finding_id'],r['brief_version'],data['version_id'],r['title'],r['reviewer'],r['created_at'],r['decision'],q['text'],a['value'],a['comment'],' | '.join(a['tags'])]])
+            writer.writerow([safe(x) for x in [r['finding_id'],r['brief_version'],data['version_id'],r['title'],r['reviewer'],r['created_at'],r['decision'],q['text'],a['value'],a['comment'],' | '.join(a['tags']),r.get('provider'),r.get('model'),r.get('prompt_hash')]])
     return out.getvalue()
 
 
