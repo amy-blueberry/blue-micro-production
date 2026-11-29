@@ -22,6 +22,9 @@ class CloudAuthTests(unittest.TestCase):
                 self.assertEqual(urllib.request.urlopen(url+'/healthz').status,200)
                 with self.assertRaises(urllib.error.HTTPError) as e:urllib.request.urlopen(url+'/')
                 self.assertEqual(e.exception.code,401)
+                for path in ('/api/team','/api/experiments','/api/experiments/detail?id=none'):
+                    with self.assertRaises(urllib.error.HTTPError) as denied:urllib.request.urlopen(url+path)
+                    self.assertEqual(denied.exception.code,401)
                 with patch.object(cloud_auth,'verify',return_value='admin@example.com'):
                     req=urllib.request.Request(url+'/',headers={'Host':'intelligence.bumpp.gg'})
                     self.assertEqual(urllib.request.urlopen(req).status,200)
@@ -33,4 +36,13 @@ class CloudAuthTests(unittest.TestCase):
                     req=urllib.request.Request(url+'/api/research/start',data=b'{}',headers={'Host':'intelligence.bumpp.gg','Origin':'https://attacker.example','Content-Type':'application/json'})
                     with self.assertRaises(urllib.error.HTTPError) as e:urllib.request.urlopen(req)
                     self.assertEqual(e.exception.code,403)
+                    for path in ('/api/team/configure','/api/experiments/create','/api/experiments/review','/api/experiments/decide'):
+                        req=urllib.request.Request(url+path,data=b'{}',headers={'Host':'intelligence.bumpp.gg','Origin':'https://attacker.example','Content-Type':'application/json'})
+                        with self.assertRaises(urllib.error.HTTPError) as denied:urllib.request.urlopen(req)
+                        self.assertEqual(denied.exception.code,403)
+                    with patch.dict(os.environ,{'BUMPP_SCORECARDS_ENABLED':'0'}):
+                        for path in ('/api/team','/api/experiments'):
+                            req=urllib.request.Request(url+path,headers={'Host':'intelligence.bumpp.gg'})
+                            with self.assertRaises(urllib.error.HTTPError) as denied:urllib.request.urlopen(req)
+                            self.assertEqual(denied.exception.code,400)
             finally:server.shutdown();server.server_close();thread.join()

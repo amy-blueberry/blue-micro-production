@@ -44,7 +44,7 @@ Deployment checks passed on November 28: restored database migrated twice withou
 
 The team pilot should now verify two real Google accounts reviewing a paired brief, microphone dictation on the team's browsers, and one explicit provider-backed revision within the existing budget. Release tests used synthetic identities/provider responses; no paid research call or real two-person production review was performed.
 
-Remaining planned work: automatic reviewer-roster allocation, scheduled weekly improvement summaries, a frozen 20-packet regression runner, and any automated suitability-based spending rule. Evals already expose model/prompt provenance on returned rows; they do not establish causal improvement or audience appeal. Approved editorial lessons remain a separate human decision, not automatic model training.
+The team-operations release below adds reviewer-roster allocation, in-app weekly summaries and a frozen 20-packet comparison runner. Automated suitability-based spending rules remain unimplemented. Evals already expose model/prompt provenance on returned rows; they do not establish causal improvement or audience appeal. Approved editorial lessons remain a separate human decision, not automatic model training.
 
 ## Quality and learning stage — November 28, 2026
 
@@ -54,4 +54,17 @@ Model and research-instruction filters apply consistently to counts, examples an
 
 An issue can seed an original, feed-scoped lesson proposal with its source scorecard IDs, intended effect, success check and author. Explicit approval and retirement record reasons and history. Only the existing bounded approved-lesson context reaches subsequent research; proposals do not change prompts, creative frameworks or old briefs. Lesson cards show recorded use in retained brief versions. Before/after comparison shows exact wording by section, original citations and whether evidence records match; the brief also shows recorded feedback, lesson and instruction inputs.
 
-No new schema or paid calls are required. Verification: 84 Python regressions, two signed-identity checks, four JavaScript suites, and isolated desktop/mobile browser checks of comparison, filtered cohorts, proposal, approval, retirement and persistence. All browser data was synthetic. Real team sign-in, microphone recognition and a provider-backed revision remain pilot checks. The frozen 20-packet baseline/candidate runner, automatic reviewer scheduling and recurring report delivery remain separate planned work.
+No new schema or paid calls are required. Verification: 84 Python regressions, two signed-identity checks, four JavaScript suites, and isolated desktop/mobile browser checks of comparison, filtered cohorts, proposal, approval, retirement and persistence. All browser data was synthetic. Real team sign-in, microphone recognition and a provider-backed revision remain pilot checks. The subsequent team-operations release below covers the comparison runner, reviewer allocation and recurring in-app reports. Outbound report delivery is not enabled.
+
+
+## Team operations and comparison stage — November 28, 2026
+
+Implemented for deployment: **Team & reports** with active/paused roster, balanced empty-place assignment, per-person workload caps, due/overdue queue, optional automatic allocation and optional weekly in-app aggregate summaries. Existing claims and the 20% paired-review selection are preserved. Reports link to retained submissions, expire with them and can be downloaded. Settings and worker status are visible; no emails or paid work are scheduled.
+
+**Improvement tests** adds frozen-evidence current/proposed instruction comparisons. A 1–20 title rehearsal cannot change production instructions. A decision test freezes 20 distinct title packets, model/provider, context, scorecard, target and acceptance criteria before generation. Five hidden holdouts and per-title randomized A/B outputs support independent labels. Generation is explicit, one pair at a time, within the existing shared request allowance. The author cannot label a decision test, and the two outputs for each title need different reviewers. Failed attempts retain their usage/provenance; no automatic retry occurs.
+
+After all 40 reviews, results disclose Yes counts and eligible denominators. Adoption requires the predeclared target gain and no regression on any mapped metric overall or in the holdout. It is explicit, feed-scoped, reversible and blocked if the production baseline/model changed. Comparison outputs remain separate from normal findings and evaluations. Source expiry deletes linked context, outputs and review text. Original instruction history is retained separately from source evidence.
+
+Verification: 96 Python regressions, three signed-identity checks, five JavaScript suites, and isolated browser checks of roster, reports, comparison setup, draft persistence, immutable submission and desktop/mobile layout. These use synthetic data/provider responses. No real reviews or paid comparison outputs were created. Deployment and restored-database checks are recorded after activation.
+
+The remaining team pilot covers actual Google accounts, microphone recognition and an explicitly requested provider-backed revision or rehearsal. Broader source monitoring, scene-level inspection, audience validation and content production are not delivered by this release. The maturity rubric and any future suitability-based spending rule still need an editorial decision.

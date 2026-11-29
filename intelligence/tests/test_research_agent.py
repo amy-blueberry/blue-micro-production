@@ -235,3 +235,15 @@ class ResearchTests(unittest.TestCase):
   self.assertEqual(result['observations'][0]['evidence_id'],'real-source')
   value['observations'][0]['passage_id']='nonexistent'
   with self.assertRaises(Invalid):agent.validate(value,evidence)
+
+ def test_adopted_instruction_is_feed_scoped_and_records_provenance(self):
+  from intelligence import experiments
+  experiments.initialize(self.s)
+  with self.s.db:self.s.db.execute("INSERT OR REPLACE INTO meta VALUES ('tested_instruction_F01',?)",(json.dumps(dict(id='synthetic-passing-test',text='Describe the consequential choice.')),))
+  calls=[]
+  def call(packet,cfg):calls.append(cfg['prompt']);return self.call(packet,cfg)
+  self.run_agent([self.ids[0]],call=call)
+  brief=findings.listing(self.s,'live')[0]
+  self.assertIn('Describe the consequential choice.',calls[0])
+  self.assertEqual(brief['agent']['tested_instruction_id'],'synthetic-passing-test')
+  self.assertEqual(experiments.active(self.s,'F02'),dict(id=None,text=''))

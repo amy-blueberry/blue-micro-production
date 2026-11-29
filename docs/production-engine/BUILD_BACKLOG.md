@@ -4,7 +4,7 @@ Updated November 28, 2026. The first research-quality slice below is deployed fo
 
 ## Next release: research scorecards and feedback measurement
 
-Detailed requirements, compatibility rules and acceptance scenarios: [Research scorecard implementation plan](RESEARCH_SCORECARD_PLAN.md). Confirmed choices: two reviewers on 20% of eligible briefs and publishing available to all authenticated team members. Orders 1–4 and the explicit revision/lesson-provenance path in order 5 are deployed for team testing. Scheduled improvement reporting and a fixed-packet regression runner remain planned.
+Detailed requirements, compatibility rules and acceptance scenarios: [Research scorecard implementation plan](RESEARCH_SCORECARD_PLAN.md). Confirmed choices: two reviewers on 20% of eligible briefs and publishing available to all authenticated team members. Orders 1–4 and the explicit revision/lesson-provenance path in order 5 are deployed for team testing. The next implemented slice adds roster allocation, optional in-app weekly reports and controlled fixed-packet instruction comparisons; see the implementation status for rollout evidence.
 
 | Order | Deliverable | Owner | Acceptance |
 | --- | --- | --- | --- |
@@ -15,7 +15,7 @@ Detailed requirements, compatibility rules and acceptance scenarios: [Research s
 | 5 | Labels to revision and learning proposals | Engineer + editorial lead | Exact input labels linked to new versions; disagreement handled; no automatic retraining or framework overwrite |
 | 6 | Migration rehearsal and team pilot | Engineer + reviewers | Backup restore, expiry, two-account walkthrough, budgets and rollback checked before release |
 
-Orders 1–4 form the first usable labelling release. Order 5 connects measured feedback to the research agent; assignments currently use self-claim rather than automatic roster allocation. Production development remains outside this release.
+Orders 1–4 form the first usable labelling release. Order 5 connects measured feedback to the research agent; assignments support self-claim and configurable balanced roster allocation. Production development remains outside this release.
 
 ## Intelligence implementation comes first
 

@@ -69,5 +69,40 @@ class SignedReviewerTests(unittest.TestCase):
                 server.shutdown(); server.server_close(); thread.join()
 
 
+    def test_signed_comparison_review_identity_and_blindness(self):
+        from intelligence.tests.test_experiments import ExperimentTests
+        from intelligence import experiments as ex
+        fixture=ExperimentTests();fixture.setUp()
+        try:
+            eid=fixture.create(1);fixture.generate(eid)
+            env={'BUMPP_PUBLIC_ORIGIN':'https://intelligence.bumpp.gg','BUMPP_IAP_AUDIENCE':self.signatures.audience}
+            with patch.dict(os.environ,env), patch('google.oauth2.id_token._fetch_certs',return_value=self.signatures.certs):
+                server=make_server(fixture.tmp.name,0);thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
+                base='http://127.0.0.1:'+str(server.server_port)
+                def request(path,identity,body=None):
+                    headers={'Host':'intelligence.bumpp.gg','X-Goog-IAP-JWT-Assertion':self.signatures.token(email=identity,sub=identity)}
+                    if body is not None:headers.update({'Content-Type':'application/json','X-Desk-Token':csrf})
+                    req=urllib.request.Request(base+path,headers=headers,data=json.dumps(body).encode() if body is not None else None)
+                    return json.load(urllib.request.urlopen(req))
+                try:
+                    with patch('intelligence.server.Store',side_effect=lambda d:Store(d,clock=lambda:fixture.at)):
+                        a,b='reviewer-a@example.com','reviewer-b@example.com'
+                        csrf=request('/api/state?dataset=live',a)['csrf']
+                        before=request('/api/experiments/detail?id='+eid,a);outputs=before['cases'][0]['outputs']
+                        self.assertNotIn('arm',outputs[0])
+                        payload=fixture.payload(outputs[0]['id']);payload['answers']['q05']['comment']='Private blinded comment';payload['reviewer']=b
+                        request('/api/experiments/review',a,payload)
+                        peer=request('/api/experiments/detail?id='+eid,b)
+                        self.assertNotIn('Private blinded comment',json.dumps(peer));self.assertEqual(peer['cases'][0]['outputs'][0]['reviewer'],a)
+                        payload=fixture.payload(outputs[1]['id']);payload['reviewer']=a
+                        request('/api/experiments/review',b,payload)
+                        revealed=request('/api/experiments/detail?id='+eid,b)
+                        self.assertIn('Private blinded comment',json.dumps(revealed));self.assertFalse(revealed['results']['criteria_pass'])
+                        self.assertEqual({o['reviewer'] for o in revealed['cases'][0]['outputs']},{a,b})
+                        self.assertEqual(request('/api/team',a)['identity'],a)
+                finally:server.shutdown();server.server_close();thread.join()
+        finally:fixture.tearDown()
+
+
 if __name__ == '__main__':
     unittest.main()

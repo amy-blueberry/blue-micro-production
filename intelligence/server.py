@@ -7,9 +7,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from .core import COHORTS, Invalid, REPO, ROOT, ROUTES, WEIGHTS, config, now, text
 from .store import Store
 from .frameworks import listing as framework_list
-from . import web_collection, findings, research_agent, editorial, scorecards, improvements
+from . import web_collection, findings, research_agent, editorial, scorecards, improvements, experiments, operations
 
-STATIC={'/':'index.html','/app.js':'app.js','/scorecards.js':'scorecards.js','/workspace.js':'workspace.js','/improvements.js':'improvements.js','/voice.js':'voice.js','/style.css':'style.css'}
+STATIC={'/':'index.html','/app.js':'app.js','/scorecards.js':'scorecards.js','/workspace.js':'workspace.js','/improvements.js':'improvements.js','/release2.js':'release2.js','/voice.js':'voice.js','/style.css':'style.css'}
 TYPES={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8'}
 
 def brief_markdown(brief):
@@ -35,7 +35,7 @@ def brief_markdown(brief):
 
 def make_server(data_dir,port=8765):
     from .frameworks import initialize as init_frameworks
-    initial=Store(data_dir);init_frameworks(initial);research_agent.initialize(initial,recover=True);initial.close()
+    initial=Store(data_dir);init_frameworks(initial);research_agent.initialize(initial,recover=True);experiments.initialize(initial,recover=True);operations.initialize(initial);initial.close()
     from . import cloud_auth
     hosted=cloud_auth.settings()
     token=secrets.token_urlsafe(32)
@@ -130,6 +130,16 @@ def make_server(data_dir,port=8765):
                         if path.path.endswith('/export'):
                             return self.respond(200,scorecards.export_csv(result),'text/csv; charset=utf-8','bumpp-evaluations.csv')
                     self.respond(200,result)
+                elif path.path in ('/api/team','/api/team/report/export','/api/experiments','/api/experiments/detail','/api/experiments/eligible'):
+                    if not scorecards.enabled():raise Invalid('Scorecards are disabled.')
+                    params={k:v[0] for k,v in urllib.parse.parse_qs(path.query).items()}
+                    if path.path=='/api/team/report/export':return self.respond(200,operations.report_markdown(store,params.get('id')),'text/markdown; charset=utf-8','bumpp-weekly-quality.md')
+                    if path.path=='/api/team':result=operations.state(store,self.reviewer())
+                    elif path.path=='/api/experiments':result={'tests':experiments.listing(store)}
+                    elif path.path=='/api/experiments/detail':result=experiments.detail(store,params.get('id'),self.reviewer())
+                    else:
+                        experiments.initialize(store);result={'evidence':experiments.eligible(store,params.get('feed'))}
+                    self.respond(200,result)
                 elif re.fullmatch(r'/api/candidate/[a-f0-9]{24}',path.path):
                     self.respond(200,store.get(path.path.rsplit('/',1)[-1]))
                 elif re.fullmatch(r'/api/brief/[a-f0-9]{24}(?:/export)?',path.path):
@@ -172,6 +182,20 @@ def make_server(data_dir,port=8765):
                         rid=research_agent.begin(store,[row['candidate_id']],revision=True,evaluation=packet)
                         research_agent.launch(data_dir,rid);result={'id':rid}
                     else:raise Invalid('Unknown scorecard action.')
+                elif path.startswith('/api/team/') or path.startswith('/api/experiments/'):
+                    if not scorecards.enabled():raise Invalid('Scorecards are disabled.')
+                    actor=self.reviewer()
+                    if path=='/api/team/configure':result=operations.configure(store,actor,value,bool(hosted))
+                    elif path=='/api/team/allocate':result=operations.allocate(store,actor)
+                    elif path=='/api/team/report':
+                        import datetime as dt
+                        end=dt.date.fromisoformat(store.clock()[:10]);result=operations.generate_report(store,str(end-dt.timedelta(days=6)),str(end),actor,replace=True)
+                    elif path=='/api/experiments/create':result=experiments.create(store,actor,value)
+                    elif path=='/api/experiments/generate':
+                        result=experiments.begin(store,value.get('id'),actor,value);experiments.launch(data_dir,result['id'])
+                    elif path=='/api/experiments/review':result=experiments.review(store,actor,value)
+                    elif path=='/api/experiments/decide':result=experiments.decide(store,value.get('id'),actor,value)
+                    else:raise Invalid('Unknown team or comparison action.')
                 elif path=='/api/editorial/feedback-revise':
                     row=store.db.execute('SELECT candidate_id FROM finding_versions WHERE id=?',(value.get('finding_id'),)).fetchone()
                     if not row:raise Invalid('Brief no longer exists. Nothing was saved.')
@@ -253,7 +277,23 @@ def make_server(data_dir,port=8765):
 
 def serve(data_dir,port):
     server=make_server(data_dir,port)
-    print('Bumpp Intelligence server started; no collection scheduler installed.',flush=True)
+    import threading
+    stop=threading.Event()
+    def maintenance():
+        while not stop.is_set():
+            try:
+                work=Store(data_dir)
+                try:operations.tick(work)
+                finally:work.close()
+            except Exception:
+                try:
+                    failed=Store(data_dir)
+                    with failed.db:failed.db.execute("INSERT OR REPLACE INTO meta VALUES ('review_ops_worker',?)",(json.dumps(dict(at=failed.clock(),status='error')),))
+                    failed.close()
+                except Exception:pass  # No source text or private configuration in logs.
+            stop.wait(60)
+    threading.Thread(target=maintenance,daemon=True).start()
+    print('Bumpp Intelligence started; team operations follow saved settings. No collection scheduler.',flush=True)
     try:server.serve_forever()
     except KeyboardInterrupt:pass
-    finally:server.server_close()
+    finally:stop.set();server.server_close()
