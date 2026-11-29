@@ -7,9 +7,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from .core import COHORTS, Invalid, REPO, ROOT, ROUTES, WEIGHTS, config, now, text
 from .store import Store
 from .frameworks import listing as framework_list
-from . import web_collection, findings, research_agent, editorial, scorecards, improvements, experiments, operations, followups
+from . import web_collection, findings, research_agent, editorial, scorecards, improvements, experiments, operations, followups, recall
 
-STATIC={'/':'index.html','/app.js':'app.js','/scorecards.js':'scorecards.js','/workspace.js':'workspace.js','/improvements.js':'improvements.js','/release2.js':'release2.js','/voice.js':'voice.js','/style.css':'style.css'}
+STATIC={'/':'index.html','/app.js':'app.js','/scorecards.js':'scorecards.js','/workspace.js':'workspace.js','/improvements.js':'improvements.js','/release2.js':'release2.js','/recall.js':'recall.js','/voice.js':'voice.js','/style.css':'style.css'}
 TYPES={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8'}
 
 def brief_markdown(brief):
@@ -130,6 +130,10 @@ def make_server(data_dir,port=8765):
                         if path.path.endswith('/export'):
                             return self.respond(200,scorecards.export_csv(result),'text/csv; charset=utf-8','bumpp-evaluations.csv')
                     self.respond(200,result)
+                elif path.path in ('/api/recall','/api/recall/detail'):
+                    if not scorecards.enabled():raise Invalid('Scorecards are disabled.')
+                    params={k:v[0] for k,v in urllib.parse.parse_qs(path.query).items()}
+                    self.respond(200,recall.detail(store,params.get('id')) if path.path.endswith('/detail') else {'checks':recall.listing(store)})
                 elif path.path in ('/api/team','/api/team/report/export','/api/team/followups','/api/team/followup/context','/api/team/followup/detail','/api/experiments','/api/experiments/detail','/api/experiments/eligible'):
                     if not scorecards.enabled():raise Invalid('Scorecards are disabled.')
                     params={k:v[0] for k,v in urllib.parse.parse_qs(path.query).items()}
@@ -185,6 +189,9 @@ def make_server(data_dir,port=8765):
                         rid=research_agent.begin(store,[row['candidate_id']],revision=True,evaluation=packet)
                         research_agent.launch(data_dir,rid);result={'id':rid}
                     else:raise Invalid('Unknown scorecard action.')
+                elif path=='/api/recall/edit':
+                    if not scorecards.enabled():raise Invalid('Scorecards are disabled.')
+                    result=recall.edit(store,self.reviewer(),value)
                 elif path.startswith('/api/team/') or path.startswith('/api/experiments/'):
                     if not scorecards.enabled():raise Invalid('Scorecards are disabled.')
                     actor=self.reviewer()

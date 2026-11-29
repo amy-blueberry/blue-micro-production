@@ -292,3 +292,15 @@ After all required reviews finish, use **Plan or view follow-up** in the brief's
 **Team & reports → Research follow-ups** shows open, due, personal and closed plans. Open a plan to inspect its original brief, see a newer brief when available, reschedule with a reason, complete with an outcome or cancel. Closed plans can be explicitly reopened. Only one open plan per title is allowed; changes preserve attributed history, and stale edits are rejected. A new brief does not silently complete or retarget an earlier plan.
 
 Plans and their event history are removed with the linked candidate or brief. Recheck dates must be today or later and before the earlier of the brief/observation retention deadlines; the form shows the deadline. This is an in-app reminder queue, not an automatic monitoring service. No emails are sent. Suitability-based spending policies and a permanent reference set remain separate work.
+
+### Reference titles and discovery recall
+
+Open **Quality dashboard → Discovery coverage**. This view measures coverage of a team-curated reference list, independently of scorecard and reviewer filters.
+
+1. Create a list for one feed and completed UTC date range within the last 28 days. Record inclusion criteria and how the list was assembled outside the discovery results. Add each expected title's public title URL and an original relevance explanation (up to 100 titles).
+2. Save and inspect the draft, then **Freeze list and check discovery**. This snapshots existing live title observations in that feed/window. It does not collect pages, generate briefs or spend model credits. Website-homepage captures and demo records are excluded; repeated title URLs count once.
+3. Exact title URLs match automatically. Use **Review unmatched titles** to inspect aliases and alternate URLs. A manual found match must identify a frozen discovery observation and explain why it is the same work. Each discovery title can match only one reference. Otherwise confirm a miss with a note describing the checks made. Unchecked titles remain separate from misses.
+4. Check collection history and document missing days, failed collectors or other coverage limits. Once all references are checked, finalize the result. **Recall = found reference titles / all titles in the frozen reference list.** Filter by **Confirmed missing** to see the gaps. An empty collection or partial check does not display a recall percentage.
+5. Final results are locked. Copy a list to change its entries or period and run another check. Deleting a list/check preserves discovery records.
+
+This is retrospective reference-set coverage, not market-wide recall, audience relevance or an unbiased benchmark. A list assembled from the discovery inbox itself cannot assess unseen gaps. New observations do not silently enter a frozen check. If any frozen discovery evidence is deleted or expires under the existing 29-day retention policy, the entire result becomes unavailable and its labels, match notes and coverage note are removed. Original human-curated title definitions remain available to copy. There is no automatic collector change, model training or research launch.

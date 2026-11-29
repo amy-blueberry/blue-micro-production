@@ -4,7 +4,7 @@ import json
 import re
 import uuid
 from .core import Invalid, parse_time, text
-from . import scorecards, improvements, followups
+from . import scorecards, improvements, followups, recall
 
 DEFAULTS=dict(auto_assign=False,weekly_reports=False,due_days=3,max_open=5)
 SCHEMA='''
@@ -15,7 +15,7 @@ CREATE TABLE IF NOT EXISTS quality_report_sources(report_id TEXT NOT NULL REFERE
 '''
 
 def initialize(store):
-    scorecards.initialize(store);store.db.executescript(SCHEMA);followups.initialize(store)
+    scorecards.initialize(store);store.db.executescript(SCHEMA);followups.initialize(store);recall.initialize(store)
     with store.db:
         store.db.execute("INSERT OR IGNORE INTO meta VALUES ('review_ops_schema','1')")
         if store.db.execute("SELECT value FROM meta WHERE key='review_ops_schema'").fetchone()[0]!='1':raise Invalid('Unsupported review operations schema.')

@@ -100,6 +100,10 @@ class Store:
                 self.db.execute('DELETE FROM '+table+" WHERE created_at<? AND candidate_id IN (SELECT id FROM candidates WHERE dataset='live')", (boundary,))
             self.db.execute('DELETE FROM candidates WHERE NOT EXISTS (SELECT 1 FROM observations o WHERE o.candidate_id=candidates.id)')
 
+        if self.db.execute("SELECT 1 FROM sqlite_master WHERE name='recall_checks'").fetchone():
+            from .recall import expire
+            expire(self)
+
     def require(self, cid):
         row = self.db.execute('SELECT * FROM candidates WHERE id=?', (cid,)).fetchone()
         if not row:

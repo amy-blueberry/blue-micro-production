@@ -297,7 +297,14 @@ class ScorecardHTTPTests(unittest.TestCase):
                     detail=request('/api/team/followup/detail?id='+planned['id'],'a@example.com')
                     self.assertEqual(detail['item']['history'][0]['actor'],'b@example.com')
                     self.assertEqual(request('/api/team','a@example.com')['followups']['items'][0]['id'],planned['id'])
+                    reference=request('/api/recall/edit','b@example.com',dict(operation='create',actor='forged@example.com',name='HTTP reference',feed_id='F06',start='2026-11-26',end='2026-11-27',scope='Independent synthetic fixture.',entries=[dict(title='Synthetic reference',url='https://example.com/title',reason='Synthetic relevance.')]))
+                    reference_detail=request('/api/recall/detail?id='+reference['id'],'a@example.com')
+                    self.assertEqual(reference_detail['created_by'],'b@example.com')
+                    self.assertIsNone(reference_detail['recall'])
+                    self.assertEqual(request('/api/recall','a@example.com')['checks'][0]['id'],reference['id'])
                     with patch.object(sc,'enabled',return_value=False):
                         with self.assertRaises(urllib.error.HTTPError):request('/api/team/followups','a@example.com')
+                        with self.assertRaises(urllib.error.HTTPError):request('/api/recall','a@example.com')
+                        with self.assertRaises(urllib.error.HTTPError):request('/api/recall/edit','a@example.com',dict(operation='delete',id=reference['id'],revision=1))
 
             finally:server.shutdown();server.server_close();t.join()
