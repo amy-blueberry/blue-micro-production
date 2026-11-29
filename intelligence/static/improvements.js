@@ -57,12 +57,14 @@ function qualityDecide(lesson,status){
 
 function briefCompareParts(f){
  const b=f.blocks;
+ const cite=items=>(items||[]).map(c=>`${c.text||''}\nPassage: ${c.quote}\nSource: ${c.url}\nRetrieved: ${c.retrieved_at}`).join('\n\n');
  const story=b?.story_angle?Object.entries(b.story_angle).map(([k,v])=>label(k)+': '+v).join('\n'):f.meaning;
  return [
   {key:'headline',name:'Summary',text:f.headline||''},
-  {key:'suitability',name:'Suitability',text:b?.suitability?`${b.suitability.verdict}\n${b.suitability.summary}`:'Not recorded in this older brief.'},
+  {key:'suitability',name:'Suitability',text:b?.suitability?`${b.suitability.verdict}\n${b.suitability.summary}\n${cite(b.suitability.citations)}`:'Not recorded in this older brief.'},
   {key:'recommendation',name:'Recommendation',text:`${b?.recommendation?.decision||f.action}\n${b?.recommendation?.reason||f.rationale}\nConfidence: ${f.confidence}`},
-  {key:'claims',name:'Claims and evidence',text:f.agent?.citations?.length?f.agent.citations.map(c=>`${c.text}\nPassage: ${c.quote}\nSource: ${c.url}\nRetrieved: ${c.retrieved_at}`).join('\n\n'):f.observed||''},
+  {key:'claims',name:'Claims and evidence',text:f.agent?.citations?.length?cite(f.agent.citations):f.observed||''},
+  {key:'trend',name:'Trend evidence',text:b?.trend_evidence?Object.entries(b.trend_evidence).map(([k,v])=>label(k)+': '+JSON.stringify(v)).join('\n'):'Not recorded in this older brief.'},
   {key:'story',name:'Story angle · inference',text:story||''},
   {key:'gaps',name:'Evidence gaps',text:f.gaps||''},
   {key:'next',name:'Proposed next step',text:f.next_step||''}
