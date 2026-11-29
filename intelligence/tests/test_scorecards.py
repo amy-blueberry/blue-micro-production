@@ -290,4 +290,14 @@ class ScorecardHTTPTests(unittest.TestCase):
                     self.assertNotIn('HTTP PRIVATE REVIEW',json.dumps(request('/api/state?dataset=live','b@example.com')))
                     self.assertNotIn('HTTP PRIVATE REVIEW',json.dumps(request('/api/evals?dataset=live&version_id='+self.vid,'b@example.com')))
                     self.assertEqual(sc.submissions(self.s,sc.group(self.s,fid)['id'])[0]['reviewer'],'a@example.com')
+                    with self.assertRaises(urllib.error.HTTPError):request('/api/team/followup/context?finding_id='+fid,'b@example.com')
+                    request('/api/evaluations/claim','b@example.com',{'finding_id':fid})
+                    request('/api/evaluations/submit','b@example.com',dict(self.payload(fid,'b@example.com'),finding_id=fid))
+                    planned=request('/api/team/followup/save','b@example.com',dict(operation='save',finding_id=fid,owner='b@example.com',due_date='2026-12-12',question='Inspect synthetic new evidence.',request_id='http-followup',actor='forged@example.com'))
+                    detail=request('/api/team/followup/detail?id='+planned['id'],'a@example.com')
+                    self.assertEqual(detail['item']['history'][0]['actor'],'b@example.com')
+                    self.assertEqual(request('/api/team','a@example.com')['followups']['items'][0]['id'],planned['id'])
+                    with patch.object(sc,'enabled',return_value=False):
+                        with self.assertRaises(urllib.error.HTTPError):request('/api/team/followups','a@example.com')
+
             finally:server.shutdown();server.server_close();t.join()

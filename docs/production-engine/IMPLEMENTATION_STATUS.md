@@ -76,3 +76,11 @@ Adds a focused Quality dashboard view for differences between completed independ
 Agreement follows the same version/feed/date/model/reviewer filters as Evals. Both submissions must be included. Incomplete, non-independent and invalid pairs are counted separately; N/A/skipped comparisons are excluded from Yes/No measures. Optional kappa details require the same two identified reviewers, the same question/version, 20 comparable labels and nonconstant answer distributions. The minimum alone does not establish reliability. Recall still requires a maintained reference set and a defined discovery-coverage denominator.
 
 Verification: 105 Python regressions and five JavaScript suites passed. Isolated desktop/mobile checks covered original comments, question/reviewer filters, empty/small-sample states, reconciliation links and the editor link. No paid model requests or synthetic production reviews were created. Actual team calibration remains a pilot activity.
+
+## Research follow-ups — November 29, 2026
+
+Adds a manual follow-up plan after completed reviews and a focused **Team & reports → Research follow-ups** queue. Plans retain the original brief version, evidence question, owner, UTC due date and attributed change history. Due/personal/closed filters, rescheduling, completion, cancellation and explicit reopening are supported. A newer brief is linked separately; it never replaces the plan's original context.
+
+This addresses revisiting promising research without activating paid monitoring. The suggested 14-day interval is editable and bounded by evidence retention. One open plan per title, request replay protection, stale-edit rejection, authenticated attribution and deletion cascades are enforced on the server. Paired reviews must finish before a plan can be created. No automatic research eligibility or suitability-based spending rule is introduced.
+
+Validation: 113 Python regressions and five JavaScript suites passed, including concurrent creation, required outcomes, idempotency, privacy, owner restrictions, original-version linkage and retention. Isolated desktop/mobile checks covered scheduling, due filters, rescheduling across reload, history, completion, cancellation, reopening and brief navigation. The prototype's reference-set/recall workflow, deeper evidence collection and real-team usability pilot remain outstanding.

@@ -7,7 +7,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from .core import COHORTS, Invalid, REPO, ROOT, ROUTES, WEIGHTS, config, now, text
 from .store import Store
 from .frameworks import listing as framework_list
-from . import web_collection, findings, research_agent, editorial, scorecards, improvements, experiments, operations
+from . import web_collection, findings, research_agent, editorial, scorecards, improvements, experiments, operations, followups
 
 STATIC={'/':'index.html','/app.js':'app.js','/scorecards.js':'scorecards.js','/workspace.js':'workspace.js','/improvements.js':'improvements.js','/release2.js':'release2.js','/voice.js':'voice.js','/style.css':'style.css'}
 TYPES={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8'}
@@ -130,11 +130,14 @@ def make_server(data_dir,port=8765):
                         if path.path.endswith('/export'):
                             return self.respond(200,scorecards.export_csv(result),'text/csv; charset=utf-8','bumpp-evaluations.csv')
                     self.respond(200,result)
-                elif path.path in ('/api/team','/api/team/report/export','/api/experiments','/api/experiments/detail','/api/experiments/eligible'):
+                elif path.path in ('/api/team','/api/team/report/export','/api/team/followups','/api/team/followup/context','/api/team/followup/detail','/api/experiments','/api/experiments/detail','/api/experiments/eligible'):
                     if not scorecards.enabled():raise Invalid('Scorecards are disabled.')
                     params={k:v[0] for k,v in urllib.parse.parse_qs(path.query).items()}
                     if path.path=='/api/team/report/export':return self.respond(200,operations.report_markdown(store,params.get('id')),'text/markdown; charset=utf-8','bumpp-weekly-quality.md')
                     if path.path=='/api/team':result=operations.state(store,self.reviewer())
+                    elif path.path=='/api/team/followups':result=followups.listing(store,self.reviewer())
+                    elif path.path=='/api/team/followup/context':result=followups.context(store,params.get('finding_id'),self.reviewer())
+                    elif path.path=='/api/team/followup/detail':result=followups.detail(store,params.get('id'),self.reviewer())
                     elif path.path=='/api/experiments':result={'tests':experiments.listing(store)}
                     elif path.path=='/api/experiments/detail':result=experiments.detail(store,params.get('id'),self.reviewer())
                     else:
@@ -185,7 +188,8 @@ def make_server(data_dir,port=8765):
                 elif path.startswith('/api/team/') or path.startswith('/api/experiments/'):
                     if not scorecards.enabled():raise Invalid('Scorecards are disabled.')
                     actor=self.reviewer()
-                    if path=='/api/team/configure':result=operations.configure(store,actor,value,bool(hosted))
+                    if path=='/api/team/followup/save':result=followups.save(store,actor,value)
+                    elif path=='/api/team/configure':result=operations.configure(store,actor,value,bool(hosted))
                     elif path=='/api/team/allocate':result=operations.allocate(store,actor)
                     elif path=='/api/team/report':
                         import datetime as dt

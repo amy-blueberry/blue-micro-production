@@ -4,7 +4,7 @@ import json
 import re
 import uuid
 from .core import Invalid, parse_time, text
-from . import scorecards, improvements
+from . import scorecards, improvements, followups
 
 DEFAULTS=dict(auto_assign=False,weekly_reports=False,due_days=3,max_open=5)
 SCHEMA='''
@@ -15,7 +15,7 @@ CREATE TABLE IF NOT EXISTS quality_report_sources(report_id TEXT NOT NULL REFERE
 '''
 
 def initialize(store):
-    scorecards.initialize(store);store.db.executescript(SCHEMA)
+    scorecards.initialize(store);store.db.executescript(SCHEMA);followups.initialize(store)
     with store.db:
         store.db.execute("INSERT OR IGNORE INTO meta VALUES ('review_ops_schema','1')")
         if store.db.execute("SELECT value FROM meta WHERE key='review_ops_schema'").fetchone()[0]!='1':raise Invalid('Unsupported review operations schema.')
@@ -122,7 +122,7 @@ def state(store,actor):
         for r in store.db.execute("SELECT t.id,t.payload,count(o.id) AS waiting FROM exp_tests t JOIN exp_cases c ON c.test_id=t.id JOIN exp_outputs o ON o.case_id=c.id WHERE t.status='OPEN' AND o.status='READY' AND NOT EXISTS(SELECT 1 FROM exp_reviews v WHERE v.output_id=o.id AND v.submitted=1) GROUP BY t.id ORDER BY t.created_at"):
             comparisons.append(dict(id=r['id'],name=json.loads(r['payload'])['name'],waiting=r['waiting']))
     heartbeat=store.db.execute("SELECT value FROM meta WHERE key='review_ops_worker'").fetchone()
-    return dict(identity=actor,settings=cfg,worker=json.loads(heartbeat[0]) if heartbeat else None,comparisons=comparisons,roster=[dict(r) for r in store.db.execute('SELECT * FROM review_roster ORDER BY email')],queue=rows,
+    return dict(identity=actor,followups=followups.listing(store,actor),settings=cfg,worker=json.loads(heartbeat[0]) if heartbeat else None,comparisons=comparisons,roster=[dict(r) for r in store.db.execute('SELECT * FROM review_roster ORDER BY email')],queue=rows,
         reports=[dict(id=r['id'],created_at=r['created_at'],**json.loads(r['payload'])) for r in store.db.execute('SELECT * FROM quality_reports ORDER BY created_at DESC,rowid DESC LIMIT 12')])
 
 

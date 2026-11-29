@@ -8,3 +8,10 @@ for(const section of ['1 · Suitability','2 · Recommendation','3 · Claims and 
 for(const text of ['Alternative explanation','Audience appeal not measured','Synthetic original passage','Check feasibility'])assert.ok(html.includes(text));
 assert.ok(!html.includes('<script>'));assert.ok(html.includes('&lt;script&gt;'));
 console.log('Comparison reviewers see all six brief sections, source passages and creative notes with escaped content');
+
+const plans=[{id:'due',owner:'me',status:'OPEN',due:true},{id:'future',owner:'other',status:'OPEN',due:false},{id:'done',owner:'me',status:'DONE',due:false}];
+assert.deepEqual(Array.from(ctx.followupRows(plans,'due',false,'me'),r=>r.id),['due']);
+assert.deepEqual(Array.from(ctx.followupRows(plans,'open',true,'me'),r=>r.id),['due']);
+assert.deepEqual(Array.from(ctx.followupRows(plans,'closed',false,'me'),r=>r.id),['done']);
+assert.equal(ctx.followupRows(plans,'all',false,'me').length,3);
+console.log('Follow-up queue filters distinguish due, upcoming, closed and personal plans');
