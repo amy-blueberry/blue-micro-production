@@ -304,3 +304,13 @@ Open **Quality dashboard → Discovery coverage**. This view measures coverage o
 5. Final results are locked. Copy a list to change its entries or period and run another check. Deleting a list/check preserves discovery records.
 
 This is retrospective reference-set coverage, not market-wide recall, audience relevance or an unbiased benchmark. A list assembled from the discovery inbox itself cannot assess unseen gaps. New observations do not silently enter a frozen check. If any frozen discovery evidence is deleted or expires under the existing 29-day retention policy, the entire result becomes unavailable and its labels, match notes and coverage note are removed. Original human-curated title definitions remain available to copy. There is no automatic collector change, model training or research launch.
+
+### Research spending decisions
+
+Open a title and choose **Review spending decision**, or use **Review research spending** beside its completed scorecards. Choose **Pause paid research** or **Allow internal reference research**, then record the reason and intended use. Saving never launches a research job. The decision history records the signed-in teammate, time, and completed-review context.
+
+A pause is enforced before title-page research, revisions and comparison calls, including server-side batch preflight and worker checks. A mixed batch containing a paused title is rejected before any of its work starts. Paused titles are disabled in the small-batch picker and can be found using **Work to do → Paid research paused**. Existing briefs remain readable and reviewable. A later explicit allow decision restores the normal research/budget rules; it is not approval for audience-facing use.
+
+Decisions cannot change while a research/comparison batch is active or while the title has unfinished scorecard reviews. Partial peer answers are not disclosed. Reasons are required, concurrent/stale edits are rejected, and decision/history records expire with the discovery observation they reference. General source discovery is separate from these per-title controls.
+
+A mature source label or a failed review gate does not automatically pause spending. The feature implements an attributed, reversible editorial decision; an automatic age-rating policy still requires the team's audience rubric and ownership decision.

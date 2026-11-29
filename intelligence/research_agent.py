@@ -9,7 +9,7 @@ import urllib.request
 import uuid
 from .core import Invalid, ROOT, text, parse_time
 from .store import Store
-from . import findings, frameworks, feeds, web_collection, editorial
+from . import findings, frameworks, feeds, web_collection, editorial, eligibility
 from .title_extraction import title_url
 
 DEFAULT_MODEL='claude-sonnet-5-5'
@@ -99,10 +99,11 @@ def review(store,value):
     return {'status':status}
 
 def begin(store,ids,revision=False,feedback=None,evaluation=None):
-    initialize(store)
+    initialize(store);eligibility.initialize(store)
     if not isinstance(ids,list) or not 1<=len(ids)<=3 or any(not isinstance(i,str) for i in ids) or len(set(ids))!=len(ids):raise Invalid('Choose one to three different titles.')
     from .scorecards import guard_revision
-    for cid in ids:guard_revision(store,cid)
+    for cid in ids:
+        eligibility.guard(store,cid);guard_revision(store,cid)
     if evaluation:
         for old in store.db.execute('SELECT id,payload FROM research_runs'):
             if json.loads(old['payload']).get('evaluation_request')==evaluation.get('request_id',evaluation['group_id']):return old['id']
@@ -145,7 +146,8 @@ def begin(store,ids,revision=False,feedback=None,evaluation=None):
                 if json.loads(old['payload']).get('evaluation_request')==evaluation.get('request_id',evaluation['group_id']):return old['id']
             current=store.db.execute('SELECT id FROM finding_versions WHERE candidate_id=? ORDER BY version DESC LIMIT 1',(ids[0],)).fetchone()
             if not current or current['id']!=evaluation['finding_id']:raise Invalid('The brief changed before revision. Refresh first.')
-        for cid in ids:guard_revision(store,cid)
+        for cid in ids:
+            eligibility.guard(store,cid);guard_revision(store,cid)
         if feedback is not None:
             for old in store.db.execute('SELECT id,payload FROM research_runs'):
                 if json.loads(old['payload']).get('feedback_request')==request_id:return old['id']
@@ -241,6 +243,7 @@ def execute(data_dir,rid,fetcher=None,caller=None):
             with store.db:store.db.execute('UPDATE research_runs SET status=?,payload=? WHERE id=?',(status,json.dumps(payload),rid))
         for job in payload['jobs']:
             try:
+                eligibility.guard(store,job['candidate_id'])
                 item=store.get(job['candidate_id']);s=item['latest'];job['status']='FETCHING';persist()
                 check_allowance(store)
                 store.consume('firecrawl_pages',web_collection.DAILY_PAGES)
@@ -269,6 +272,7 @@ def execute(data_dir,rid,fetcher=None,caller=None):
                 from .experiments import active as active_instruction, prompt as instruction_prompt
                 instruction=active_instruction(store,feed.get('id',''))
                 cfg['prompt']=instruction_prompt(instruction['text'])
+                eligibility.guard(store,job['candidate_id'])
                 job['status']='DRAFTING';persist();store.consume('research_model_calls',DAILY_CALLS)
                 result,usage=(caller or model_call)(packet,cfg);result=validate(result,evidence)
                 if job.get('revision') and not result.get('feedback_response'):raise Invalid('Revision did not explain its response to feedback. No draft saved.')

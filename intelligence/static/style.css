@@ -110,3 +110,8 @@ dialog{background:#38323c;color:var(--ink);box-shadow:0 25px 90px #0006}input::p
 #recall-detail .tools label{display:grid;gap:6px;max-width:100%}
 #recall-filter{width:220px;max-width:100%}
 @media(max-width:600px){#recall-detail .tools{display:grid;grid-template-columns:1fr}#recall-detail .tools input,#recall-filter{width:100%}}
+.research-spending{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:12px 0}
+.research-spending p{font-size:12px;margin:4px 0}
+#research-spending-form fieldset{min-width:0;display:grid;gap:14px;border:1px solid var(--line);border-radius:10px;padding:16px}
+#research-spending-form label{display:grid;gap:6px}
+@media(max-width:600px){.research-spending{display:block}.research-spending button{margin-top:10px;max-width:100%}}

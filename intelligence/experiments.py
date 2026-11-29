@@ -7,7 +7,7 @@ import threading
 import uuid
 from .core import Invalid, ROOT, parse_time, text
 from .store import Store
-from . import scorecards, research_agent as research, editorial, feeds, frameworks
+from . import scorecards, research_agent as research, editorial, feeds, frameworks, eligibility
 
 SCHEMA='''
 CREATE TABLE IF NOT EXISTS exp_tests(id TEXT PRIMARY KEY,created_at TEXT NOT NULL,author TEXT NOT NULL,status TEXT NOT NULL,payload TEXT NOT NULL,request_id TEXT NOT NULL UNIQUE);
@@ -58,6 +58,7 @@ def eligible(store,feed):
     result=[];seen=set()
     for row in store.db.execute("SELECT e.* FROM research_evidence e JOIN candidates c ON c.id=e.candidate_id WHERE c.dataset='live' ORDER BY e.observed_at DESC,e.rowid DESC"):
         e=json.loads(row['payload'])
+        if (eligibility.status(store,row['candidate_id']) or {}).get('status')=='HOLD':continue
         if row['candidate_id'] in seen or parse_time(row['observed_at'])<cutoff:continue
         item=store.get(row['candidate_id']);s=item['latest']
         if s.get('origin')!='catalog_title' or feed not in s.get('feed_ids',[]) or not e.get('passages'):continue
@@ -134,6 +135,9 @@ def begin(store,eid,actor,value):
             case=store.db.execute("SELECT c.id FROM exp_cases c JOIN exp_outputs o ON o.case_id=c.id WHERE c.test_id=? AND o.status='PENDING' ORDER BY c.ordinal LIMIT 1",(eid,)).fetchone()
             jobs=store.db.execute("SELECT id FROM exp_outputs WHERE case_id=? AND status='PENDING' ORDER BY slot",(case[0],)).fetchall() if case else []
         if not jobs:raise Invalid('No eligible outputs to generate.')
+        for job in jobs:
+            cid=store.db.execute('SELECT e.candidate_id FROM exp_outputs o JOIN exp_cases c ON c.id=o.case_id JOIN research_evidence e ON e.id=c.evidence_id WHERE o.id=?',(job[0],)).fetchone()[0]
+            eligibility.guard(store,cid)
         if research.allowance(store)['model_remaining']<len(jobs):raise Invalid('Not enough research requests remain today for this pair. Resume after the UTC reset; no calls started.')
         bid=uuid.uuid4().hex
         for job in jobs:store.db.execute("UPDATE exp_outputs SET status='QUEUED' WHERE id=?",(job[0],))
@@ -156,6 +160,8 @@ def execute(data_dir,bid,caller=None,clock=None):
                 expire(store)
                 row=store.db.execute('SELECT o.*,c.evidence_id,c.payload AS case_payload FROM exp_outputs o JOIN exp_cases c ON c.id=o.case_id WHERE o.id=?',(oid,)).fetchone()
                 if not row:continue
+                cid=store.db.execute('SELECT candidate_id FROM research_evidence WHERE id=?',(row['evidence_id'],)).fetchone()[0]
+                eligibility.guard(store,cid)
                 frozen=json.loads(row['case_payload']);e=json.loads(store.db.execute('SELECT payload FROM research_evidence WHERE id=?',(row['evidence_id'],)).fetchone()[0])
                 if digest(e)!=frozen['evidence_hash']:raise Invalid('Evidence changed. Create a new comparison; no request sent.')
                 with store.db:store.db.execute("UPDATE exp_outputs SET status='RUNNING',payload='{}' WHERE id=?",(oid,))

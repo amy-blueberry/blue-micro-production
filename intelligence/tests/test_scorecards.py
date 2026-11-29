@@ -297,6 +297,14 @@ class ScorecardHTTPTests(unittest.TestCase):
                     detail=request('/api/team/followup/detail?id='+planned['id'],'a@example.com')
                     self.assertEqual(detail['item']['history'][0]['actor'],'b@example.com')
                     self.assertEqual(request('/api/team','a@example.com')['followups']['items'][0]['id'],planned['id'])
+                    cid=sc.context(self.s,fid,'b@example.com')['group']['finding_id']
+                    cid=self.s.db.execute('SELECT candidate_id FROM finding_versions WHERE id=?',(cid,)).fetchone()[0]
+                    spending=request('/api/research/eligibility?candidate_id='+cid,'b@example.com')
+                    request('/api/research/eligibility','b@example.com',dict(candidate_id=cid,revision=0,observation_id=spending['observation_id'],finding_id=fid,status='HOLD',reason='Synthetic internal spending decision.',actor='forged@example.com'))
+                    spending=request('/api/research/eligibility?candidate_id='+cid,'a@example.com')
+                    self.assertEqual(spending['decision']['actor'],'b@example.com')
+                    self.assertEqual(spending['history'][0]['actor'],'b@example.com')
+                    with self.assertRaises(urllib.error.HTTPError):request('/api/research/start','a@example.com',dict(candidate_ids=[cid]))
                     reference=request('/api/recall/edit','b@example.com',dict(operation='create',actor='forged@example.com',name='HTTP reference',feed_id='F06',start='2026-11-26',end='2026-11-27',scope='Independent synthetic fixture.',entries=[dict(title='Synthetic reference',url='https://example.com/title',reason='Synthetic relevance.')]))
                     reference_detail=request('/api/recall/detail?id='+reference['id'],'a@example.com')
                     self.assertEqual(reference_detail['created_by'],'b@example.com')

@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
-const ctx={window:{addEventListener(){}},document:{addEventListener(){}},structuredClone,clearTimeout,setTimeout};
+const ctx={state:{research_eligibility:[]},window:{addEventListener(){}},document:{addEventListener(){}},structuredClone,clearTimeout,setTimeout};
 vm.createContext(ctx);vm.runInContext(fs.readFileSync('intelligence/static/scorecards.js','utf8'),ctx);
 vm.runInContext(`scContext={scorecard:{definition:{questions:[{key:'a',options:['yes','no'],gate:false},{key:'b',options:['yes','no'],gate:true},{key:'c',options:['yes','no'],gate:false}]}}};scDraft={answers:{a:{value:'yes'},b:{value:'no',comment:'Reason',tags:['Cause']},c:{value:'yes',comment:'Should not survive the gate'}},decision:'PURSUE'};`,ctx);
 let body=JSON.parse(JSON.stringify(ctx.scCanonical()));
@@ -17,6 +17,12 @@ assert.equal(stage({required:2,completed:0,mine:false,assigned:2}).label,'Team r
 assert.equal(stage({required:1,completed:0,claimed:true}).key,'draft');
 assert.equal(stage({required:1,completed:1,mine:true}).key,'complete');
 assert.equal(stage(null,null,null).key,'research');
+ctx.state.research_eligibility=[{candidate_id:'c',status:'HOLD'}];
+assert.equal(stage(null,null,null).key,'paused');
+assert.equal(stage({required:1,completed:1}).key,'complete','Pausing spending does not prevent reviewing an existing brief');
+ctx.state.research_eligibility=[{candidate_id:'c',status:'REFERENCE'}];
+assert.equal(stage(null,null,null).key,'research');
+ctx.state.research_eligibility=[];
 assert.equal(stage({required:1,completed:1},{status:'DRAFTING'}).key,'running');
 assert.equal(stage({required:1,completed:1},{status:'FAILED',created_at:'2026-11-27T12:00:00Z'}).key,'complete');
 assert.equal(stage({required:1,completed:1},{status:'FAILED',created_at:'2026-11-29T12:00:00Z',error:'Quota'}).error,'Quota');

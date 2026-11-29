@@ -218,3 +218,7 @@ Weekly summaries contain aggregate metrics and the top three tags. Exact comment
 ### Recall delivery update — November 29, 2026
 
 The previously deferred reference-set prerequisite is now implemented as **Quality dashboard → Discovery coverage**. Team-authored expected titles are stored separately from discovery, with explicit inclusion criteria, feed and date window. Freezing snapshots retained live title observations; exact URLs can match automatically, while aliases/misses require human verification. Recall is finalized only after every reference and collection coverage are checked. The fixed denominator, expired-result handling and limitations are documented in [the application guide](../../intelligence/README.md#reference-titles-and-discovery-recall). This does not supply an independent market gold set automatically; real curation remains necessary.
+
+### Suitability-to-spending delivery update — November 29, 2026
+
+The scoped, reversible eligibility-decision layer is implemented in **Title workspace → Research spending**. Completed scorecards inform an explicit team choice to pause paid title research or allow a stated internal reference use. Holds are enforced for research, revisions and comparison generation, with attributed history and unchanged budget controls. Gate failures and mature source labels do not automatically create holds. Defining an audience-rating rubric and decision ownership remains necessary before enabling an automatic rule. See [the application guide](../../intelligence/README.md#research-spending-decisions).

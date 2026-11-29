@@ -7,7 +7,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from .core import COHORTS, Invalid, REPO, ROOT, ROUTES, WEIGHTS, config, now, text
 from .store import Store
 from .frameworks import listing as framework_list
-from . import web_collection, findings, research_agent, editorial, scorecards, improvements, experiments, operations, followups, recall
+from . import web_collection, findings, research_agent, editorial, scorecards, improvements, experiments, operations, followups, recall, eligibility
 
 STATIC={'/':'index.html','/app.js':'app.js','/scorecards.js':'scorecards.js','/workspace.js':'workspace.js','/improvements.js':'improvements.js','/release2.js':'release2.js','/recall.js':'recall.js','/voice.js':'voice.js','/style.css':'style.css'}
 TYPES={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8'}
@@ -101,6 +101,7 @@ def make_server(data_dir,port=8765):
                         'briefs':[dict(r) for r in store.db.execute('SELECT * FROM briefs WHERE dataset=? ORDER BY created_at DESC',(dataset,))],
                         'findings':findings.listing(store,dataset),
                         'research_agent':research_agent.state(store),
+                        'research_eligibility':eligibility.summary(store),
                         'editorial':editorial.listing(store),
                         'website_collection':web_collection.readiness(store),
                         'collection_previews':web_collection.history(store),
@@ -130,6 +131,9 @@ def make_server(data_dir,port=8765):
                         if path.path.endswith('/export'):
                             return self.respond(200,scorecards.export_csv(result),'text/csv; charset=utf-8','bumpp-evaluations.csv')
                     self.respond(200,result)
+                elif path.path=='/api/research/eligibility':
+                    params=urllib.parse.parse_qs(path.query)
+                    self.respond(200,eligibility.context(store,params.get('candidate_id',[''])[0]))
                 elif path.path in ('/api/recall','/api/recall/detail'):
                     if not scorecards.enabled():raise Invalid('Scorecards are disabled.')
                     params={k:v[0] for k,v in urllib.parse.parse_qs(path.query).items()}
@@ -222,6 +226,8 @@ def make_server(data_dir,port=8765):
                     result={'id':editorial.propose(store,dict(value,author=self.reviewer()) if hosted else value)}
                 elif path=='/api/editorial/lesson/decide':
                     editorial.decide(store,dict(value,author=self.reviewer()) if hosted else value);result={'saved':True}
+                elif path=='/api/research/eligibility':
+                    result=eligibility.save(store,self.reviewer(),value)
                 elif path=='/api/research/start':
                     rid=research_agent.begin(store,value.get('candidate_ids'),revision=value.get('revision') is True)
                     research_agent.launch(data_dir,rid)
