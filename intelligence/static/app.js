@@ -15,6 +15,7 @@ function render(){
   if(state.evaluations?.enabled&&['findings','review'].includes(view))view='titles';
   if(!state.evaluations?.enabled&&view==='titles')view='findings';
   clearTimeout(titlePoll);
+  document.body.classList.toggle('title-workspace-active',view==='titles');$('#workspace').classList.toggle('title-workspace-grid',view==='titles');
   for(const b of document.querySelectorAll('nav button'))if(['review','evals','scorecards','team','experiments'].includes(b.dataset.view))b.hidden=!state.evaluations?.enabled;
   if(!state.evaluations?.enabled&&['review','evals','scorecards','team','experiments'].includes(view))view='findings';
   document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('active',x.dataset.view===view));

@@ -30,7 +30,8 @@ function titleFingerprint(){
 function renderTitleWorkspace(){
  const rows=titleRows();if(!titleSelected){const link=new URLSearchParams(location.hash.slice(1));const cid=link.get('title');if(rows.some(c=>c.id===cid)){titleSelected=cid;titleVersion=link.get('brief');}}if(scSelected&&!titleSelected){const f=state.findings.find(f=>f.id===scSelected);titleSelected=f?.candidate_id;titleVersion=f?.id;}
  if(!rows.some(c=>c.id===titleSelected))titleSelected=rows.find(c=>titleStage(c).key==='draft')?.id||rows.find(c=>titleStage(c).key==='review')?.id||rows[0]?.id;
- $('#workspace').innerHTML=`<details class="title-picker panel" ><summary>Switch title · ${rows.length} available</summary><div class="tools"><label>Find a title<input id="title-search" type="search" placeholder="Search title or publisher" value="${esc(titleSearch)}"></label><label>Work to do<select id="title-filter"><option value="all">All titles</option><option value="research">Needs research</option><option value="review">Ready for review</option><option value="draft">My unfinished reviews</option><option value="waiting">Waiting for the team</option><option value="complete">Reviews complete</option><option value="failed">Research errors</option><option value="running">Research in progress</option></select></label><button id="title-batch">Research a small batch</button>${state.research_agent?.allowance?`<small class="muted">${state.research_agent.allowance.model_remaining} research requests remaining today</small>`:''}</div><div id="title-queue"></div></details><section id="title-content" aria-label="Selected title"></section>`;
+ $('#workspace').classList.add('title-workspace-grid');
+ $('#workspace').innerHTML=`<details class="title-picker panel" ${window.matchMedia('(min-width:1280px)').matches?'open':''}><summary>Titles · ${rows.length} available</summary><div class="tools"><label>Find a title<input id="title-search" type="search" placeholder="Search title or publisher" value="${esc(titleSearch)}"></label><label>Work to do<select id="title-filter"><option value="all">All titles</option><option value="research">Needs research</option><option value="review">Ready for review</option><option value="draft">My unfinished reviews</option><option value="waiting">Waiting for the team</option><option value="complete">Reviews complete</option><option value="failed">Research errors</option><option value="running">Research in progress</option></select></label><button id="title-batch">Research a small batch</button>${state.research_agent?.allowance?`<small class="muted">${state.research_agent.allowance.model_remaining} research requests remaining today</small>`:''}</div><div id="title-queue"></div></details><section id="title-content" aria-label="Selected title"></section>`;
  $('#title-filter').value=titleFilter;
  $('#title-search').oninput=e=>{titleSearch=e.target.value;titleDrawQueue();};
  $('#title-filter').onchange=e=>{titleFilter=e.target.value;titleDrawQueue();};
@@ -38,16 +39,20 @@ function renderTitleWorkspace(){
  titleDrawQueue();titleDrawContent();titleSchedule();
 }
 function titleDrawQueue(){
+ const host=$('#title-queue');if(!host)return;const scroll=host.scrollTop;
  const rows=titleRows().filter(c=>(titleFilter==='all'||titleStage(c).key===titleFilter)&&`${c.latest.title} ${c.latest.channel_name}`.toLowerCase().includes(titleSearch.toLowerCase()));
- $('#title-queue').innerHTML=`<div class="title-select-row"><label>Title · ${rows.length} matching<select id="title-select"><option value="">Choose a title…</option>${rows.map(c=>`<option value="${esc(c.id)}" ${c.id===titleSelected?'selected':''}>${esc(c.latest.title)} — ${esc(titleStage(c).label)}</option>`).join('')}</select></label><span class="muted">${rows.length?'Select a title to see its brief, evidence and review.':'No titles match. Try another filter or add sources in Discovery inbox.'}</span></div>`;
- $('#title-select').onchange=async e=>{const id=e.target.value;if(!id)return;await openTitle(id);};
+ host.innerHTML=`<p class="title-queue-count">${rows.length} matching titles</p><div role="list" aria-label="Titles to research and review">${rows.map(c=>{const f=latestFinding(c.id),g=scGroups().find(g=>g.finding_id===f?.id),stage=titleStage(c,f,g);return `<div role="listitem"><button type="button" class="title-queue-item ${c.id===titleSelected?'selected':''}" data-title-id="${esc(c.id)}" ${c.id===titleSelected?'aria-current="true"':''}><span class="title-queue-name">${esc(c.latest.title)}</span><span>${esc(c.latest.feed_ids?.join(' · ')||'')} ${f?'· v'+f.version:''}</span><span class="title-queue-status">${esc(stage.label)}</span>${g?`<span>${g.completed}/${g.required} reviews submitted</span>`:''}</button></div>`;}).join('')||'<p class="muted">No matching titles. Change the filter or add sources in Discovery inbox.</p>'}</div>`;
+ host.querySelectorAll('[data-title-id]').forEach(b=>b.onclick=()=>openTitle(b.dataset.titleId));host.scrollTop=scroll;
 }
+if(typeof window.matchMedia==='function')window.matchMedia('(min-width:1280px)').addEventListener('change',e=>{const picker=$('.title-picker');if(picker)picker.open=e.matches;});
+
 async function titleDrawContent(){
  const epoch=++scEpoch,c=state.candidates.find(x=>x.id===titleSelected);scContext=null;scDraft=null;
  if(!c){$('#title-content').innerHTML='<div class="panel empty"><h2>Start with a title</h2><p>Add sources and collect title leads in Discovery inbox. A researched title will have a brief and a review scorecard here.</p><button id="title-discover" class="primary">Open discovery inbox</button></div>';$('#title-discover').onclick=()=>{view='inbox';render();};return;}
  const history=state.findings.filter(f=>f.candidate_id===c.id).sort((a,b)=>b.version-a.version),f=history.find(f=>f.id===titleVersion)||history[0],stage=titleStage(c,f),old=!!f&&f.id!==history[0]?.id;
+ $('#title-content').dataset.hasBrief=!!f;
  scSelected=f?.id||null;const link=new URLSearchParams({title:c.id});if(titleVersion&&f)link.set('brief',f.id);window.history.replaceState(null,'','#'+link.toString());titleSignature=titleFingerprint();
- $('#title-content').innerHTML=`<div class="title-heading"><div><span class="chip">${esc(stage.label)}</span><h2>${esc(c.latest.title)}</h2><p class="muted">${esc(c.latest.channel_name)} · ${esc(c.latest.feed_ids?.join(' · '))}</p></div>${history.length?`<label>Brief version<select id="title-version">${history.map((x,i)=>`<option value="${esc(x.id)}" ${x.id===f.id?'selected':''}>v${x.version}${i===0?' · Latest':''} · ${date(x.created_at)}</option>`).join('')}</select></label>`:''}</div><ol hidden class="title-steps" aria-label="Title workflow"><li class="${f?'done':'current'}">1. Research</li><li class="${stage.key==='complete'?'done':f?'current':''}">2. Review the brief</li><li class="${stage.key==='complete'?'current':''}">3. Decide what changes</li></ol><div class="callout title-guidance"><div id="title-next"><b>Next: </b>${esc(stage.next)}${stage.error?`<p class="errors">${esc(stage.error)}</p>`:''}${old?'<p>You are viewing an earlier version. New revisions must start from the latest brief.</p>':''}</div>${f?'<div hidden class="actions"><button id="title-jump-review">Go to scorecard</button><button id="title-jump-brief">Read brief</button></div>':''}</div><div id="title-update" role="status" hidden></div><div id="sc-review-workspace">${f?'<p role="status">Loading brief and scorecard…</p>':`<div class="panel detail"><h3>What research will produce</h3><p>A cited brief covering suitability, recommendation, claims, trend evidence, story angle and evidence gaps. Title-page research does not inspect full episodes.</p><a href="${esc(c.latest.url)}" target="_blank" rel="noreferrer">Open original title ↗</a><div class="actions"><button id="title-research" class="primary" ${stage.key==='running'?'disabled':''}>${stage.key==='failed'?'Retry research':'Research this title'}</button><button id="title-connect">Research connection</button></div></div>`}</div><details class="section"><summary>Discovery and earlier records</summary><p>Discovered ${date(c.latest.observed_at)} · ${esc(c.latest.inspection||'Title listing')}</p>${(c.latest.listings||[]).map(o=>`<p>${esc(o.section)}: ${esc(o.excerpt)}</p>`).join('')}${(c.notes||[]).map(n=>`<p>${esc(n.author)}: ${esc(n.text)}</p>`).join('')}${(c.decisions||[]).map(d=>`<p>Earlier decision: ${esc(d.route)} · ${esc(d.author)} · ${date(d.created_at)}<br>${esc(d.rationale)}</p>`).join('')}${history.map(x=>`<p>Brief v${x.version} · ${esc(x.author)} · ${date(x.created_at)}</p>`).join('')}${(state.research_agent?.reviews||[]).filter(r=>history.some(f=>f.id===r.finding_id)).map(r=>`<p>Earlier editorial decision: ${esc(r.status)} · ${esc(r.note||'')}. Separate from scorecard completion.</p>`).join('')}</details>`;
+ $('#title-content').innerHTML=`<div class="title-heading"><div><span class="chip">${esc(stage.label)}</span><h2>${esc(c.latest.title)}</h2><p class="muted">${esc(c.latest.channel_name)} · ${esc(c.latest.feed_ids?.join(' · '))}</p></div>${history.length?`<label>Brief version<select id="title-version">${history.map((x,i)=>`<option value="${esc(x.id)}" ${x.id===f.id?'selected':''}>v${x.version}${i===0?' · Latest':''} · ${date(x.created_at)}</option>`).join('')}</select></label>`:''}</div><ol hidden class="title-steps" aria-label="Title workflow"><li class="${f?'done':'current'}">1. Research</li><li class="${stage.key==='complete'?'done':f?'current':''}">2. Review the brief</li><li class="${stage.key==='complete'?'current':''}">3. Decide what changes</li></ol><div class="callout title-guidance${old||stage.error?' title-alert':''}"><div id="title-next"><b>Next: </b>${esc(stage.next)}${stage.error?`<p class="errors">${esc(stage.error)}</p>`:''}${old?'<p>You are viewing an earlier version. New revisions must start from the latest brief.</p>':''}</div>${f?'<div hidden class="actions"><button id="title-jump-review">Go to scorecard</button><button id="title-jump-brief">Read brief</button></div>':''}</div><div id="title-update" role="status" hidden></div><div id="sc-review-workspace">${f?'<p role="status">Loading brief and scorecard…</p>':`<div class="panel detail"><h3>What research will produce</h3><p>A cited brief covering suitability, recommendation, claims, trend evidence, story angle and evidence gaps. Title-page research does not inspect full episodes.</p><a href="${esc(c.latest.url)}" target="_blank" rel="noreferrer">Open original title ↗</a><div class="actions"><button id="title-research" class="primary" ${stage.key==='running'?'disabled':''}>${stage.key==='failed'?'Retry research':'Research this title'}</button><button id="title-connect">Research connection</button></div></div>`}</div><details class="section"><summary>Discovery and earlier records</summary><p>Discovered ${date(c.latest.observed_at)} · ${esc(c.latest.inspection||'Title listing')}</p>${(c.latest.listings||[]).map(o=>`<p>${esc(o.section)}: ${esc(o.excerpt)}</p>`).join('')}${(c.notes||[]).map(n=>`<p>${esc(n.author)}: ${esc(n.text)}</p>`).join('')}${(c.decisions||[]).map(d=>`<p>Earlier decision: ${esc(d.route)} · ${esc(d.author)} · ${date(d.created_at)}<br>${esc(d.rationale)}</p>`).join('')}${history.map(x=>`<p>Brief v${x.version} · ${esc(x.author)} · ${date(x.created_at)}</p>`).join('')}${(state.research_agent?.reviews||[]).filter(r=>history.some(f=>f.id===r.finding_id)).map(r=>`<p>Earlier editorial decision: ${esc(r.status)} · ${esc(r.note||'')}. Separate from scorecard completion.</p>`).join('')}</details>`;
  if($('#title-version'))$('#title-version').onchange=e=>openTitle(c.id,e.target.value);
  if(!f){$('#title-research').onclick=()=>startResearch([c.id]);$('#title-connect').onclick=researchConnectionForm;return;}
  try{const ctx=await api('/api/evaluations/context?finding_id='+encodeURIComponent(f.id));if(epoch!==scEpoch||view!=='titles')return;scContext=ctx;scCorrection=null;scDraft=structuredClone(ctx.submission?.answers||ctx.draft||{answers:{},decision:null});scDraft.answers??={};scDirty=false;scDrawReview();$('#title-jump-review').onclick=()=>{scGuideGo('review');};$('#title-jump-brief').onclick=()=>{scGuideGo('read');};if(old&&$('#sc-revise')){$('#sc-revise').disabled=true;$('#sc-revise').title='Select the latest brief version to revise.';}}catch(e){if(epoch===scEpoch&&view==='titles')$('#sc-review-workspace').textContent=e.message;}
@@ -127,7 +132,8 @@ window.addEventListener('hashchange',async()=>{
 });
 
 // Guided review changes presentation only; saved labels and validation stay canonical.
-let scGuide={finding:null,stage:'read',question:null,brief:0};
+let scGuide={finding:null,stage:'read',question:null,brief:0},scReviewMode='guided';
+try{if(localStorage.getItem('bumpp-review-mode')==='all')scReviewMode='all';}catch(e){}
 function scQuestionPending(q,answers=scCanonical().answers){
  const a=answers[q.key];return !a?.value||(a.value==='no'&&(!a.comment?.trim()||!a.tags?.length));
 }
@@ -135,7 +141,7 @@ function scFirstPending(){const qs=scContext.scorecard.definition.questions;retu
 function scGuideGo(stage,key){
  scGuide.stage=stage;if(key)scGuide.question=key;
  scGuidePaint();
- const anchor=stage==='review'?$('#sc-question-nav'):stage==='finish'?$('#sc-finish-summary'):$('#sc-brief-nav');
+ const anchor=stage==='review'?(scReviewMode==='all'?document.querySelector('[data-question="'+scGuide.question+'"]'):$('#sc-question-nav')):stage==='finish'?$('#sc-finish-summary'):$('#sc-brief-nav');
  anchor?.scrollIntoView({block:'start'});anchor?.focus({preventScroll:true});
 }
 function scGuideMount(){
@@ -143,13 +149,15 @@ function scGuideMount(){
  if(scGuide.finding!==ctx.group.finding_id){scGuide={finding:ctx.group.finding_id,stage:ctx.submission||ctx.complete?'finish':ctx.claimed?'review':'read',question:scFirstPending(),brief:0};}
  if(ctx.submission&&!scCorrection)scGuide.stage='finish';
  if(!qs.some(q=>q.key===scGuide.question))scGuide.question=qs[0]?.key;
- const root=$('#sc-review-workspace');root.classList.add('sc-guided');
- root.insertAdjacentHTML('afterbegin',`<div class="sc-guide-steps" aria-label="Review steps">${[['read','1 · Read brief'],['review','2 · Review questions'],['finish','3 · Check and submit']].map(([key,text])=>`<button type="button" data-guide-stage="${key}">${text}</button>`).join('')}</div><div id="sc-guide-action" class="sc-guide-action"></div>`);
+ const root=$('#sc-review-workspace');root.classList.add('sc-guided','sc-unified');
+ root.insertAdjacentHTML('afterbegin',`<div class="sc-review-toolbar"><div class="sc-guide-steps" aria-label="Review steps">${[['read','1 · Read brief'],['review','2 · Review questions'],['finish','3 · Check and submit']].map(([key,text])=>`<button type="button" data-guide-stage="${key}">${text}</button>`).join('')}</div><div class="sc-mode-switch" role="group" aria-label="Review layout"><button type="button" data-review-mode="guided">Guided review</button><button type="button" data-review-mode="all">All questions</button></div></div><div id="sc-guide-action" class="sc-guide-action"></div>`);
  root.querySelectorAll('[data-guide-stage]').forEach(b=>b.onclick=()=>scGuideGo(b.dataset.guideStage));
+ root.querySelectorAll('[data-review-mode]').forEach(b=>b.onclick=()=>{scReviewMode=b.dataset.reviewMode;try{localStorage.setItem('bumpp-review-mode',scReviewMode);}catch(e){}scGuidePaint();});
  // Keep the claim action out of administrative details, immediately after the stepper.
- const claim=$('#sc-claim');if(claim)$('#sc-guide-action').append(claim);
+ const claim=$('#sc-claim');if(claim){claim.textContent='Start review';$('#sc-guide-action').append(claim);}
+ const submit=$('#sc-submit');submit.setAttribute('form','sc-form');$('#sc-guide-action').append(submit);
  $('.sc-brief').insertAdjacentHTML('afterbegin',`<div id="sc-brief-nav" class="sc-brief-nav" tabindex="-1"><label>Brief section<select id="sc-brief-section">${['Suitability','Recommendation','Claims and evidence','Trend evidence','Story angle','Evidence gaps','Original brief and notes'].map((t,i)=>`<option value="${i}">${i+1} · ${t}</option>`).join('')}</select></label><div class="actions"><button type="button" id="sc-brief-prev">Previous section</button><button type="button" id="sc-brief-next">Next section</button></div></div>`);
- $('#sc-brief-section').onchange=e=>{scGuide.brief=Number(e.target.value);scGuidePaint();};
+ $('#sc-brief-section').onchange=e=>{scGuide.brief=Number(e.target.value);const sections=[...$('.sc-brief').children].filter(el=>el.classList.contains('section'));const target=sections[scGuide.brief];if(target?.tagName==='DETAILS')target.open=true;target?.scrollIntoView({block:'start'});};
  $('#sc-brief-prev').onclick=()=>{scGuide.brief--;scGuidePaint();};
  $('#sc-brief-next').onclick=()=>{if(scGuide.brief<5){scGuide.brief++;scGuidePaint();}else scGuideGo('review',scFirstPending());};
  $('.sc-questionnaire').insertAdjacentHTML('beforebegin',`<div id="sc-question-nav" class="sc-question-nav" tabindex="-1"><label>Jump to a question<select id="sc-question-select"></select></label><div class="actions"><button type="button" id="sc-guide-prev">Previous</button><button type="button" id="sc-guide-next" class="primary">Next question</button><button type="button" id="sc-guide-brief">Read full brief</button></div></div><div id="sc-finish-summary" tabindex="-1"></div>`);
@@ -158,6 +166,8 @@ function scGuideMount(){
  $('#sc-guide-next').onclick=()=>{const active=scGuideQuestions(),i=active.findIndex(q=>q.key===scGuide.question);if(i<active.length-1)scGuideGo('review',active[i+1].key);else scGuideGo('finish');};
  $('#sc-guide-brief').onclick=()=>scGuideGo('read');
  scGuidePaint();
+ const status=$('#sc-status'),progress=$('#sc-progress');const saveState=document.createElement('div');saveState.className='sc-save-state';saveState.append(progress,status);$('#sc-guide-action').append(saveState);
+ if(!status.textContent)status.textContent=scDirty?'Saving your changes…':ctx.submission?'Submitted and saved.':Object.keys(ctx.draft?.answers||{}).length?'Saved draft restored.':ctx.claimed?'Your answers save automatically.':'Answers save automatically after you start.';
  if(typeof titleMountLearning==='function')titleMountLearning(state.findings.find(f=>f.id===ctx.group.finding_id));
 }
 function scGuideQuestions(){const answers=scCanonical().answers;return scContext.scorecard.definition.questions.filter(q=>answers[q.key]?.value!=='skipped');}
@@ -165,24 +175,25 @@ function scGuidePaint(){
  if(!$('#sc-question-nav')||!scContext)return;
  const ctx=scContext,qs=ctx.scorecard.definition.questions,answers=scCanonical().answers,active=scGuideQuestions(),stage=scGuide.stage;
  if(!active.some(q=>q.key===scGuide.question))scGuide.question=active[active.length-1]?.key;
- const root=$('#sc-review-workspace');root.dataset.stage=stage;
+ const root=$('#sc-review-workspace');root.dataset.stage=stage;root.dataset.reviewMode=scReviewMode;
+ root.querySelectorAll('[data-review-mode]').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.reviewMode===scReviewMode);b.classList.toggle('selected',b.dataset.reviewMode===scReviewMode);});
  root.querySelector('[data-guide-stage=finish]').textContent=ctx.submission||(ctx.complete&&!scCorrection)?'3 · Results and next steps':'3 · Check and submit';
- root.querySelectorAll('[data-guide-stage]').forEach(b=>{b.classList.toggle('primary',b.dataset.guideStage===stage);if(b.dataset.guideStage===stage)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current');});
- $('.sc-brief').hidden=stage!=='read';$('.sc-review').hidden=stage==='read';
+ root.querySelectorAll('[data-guide-stage]').forEach(b=>{b.classList.toggle('selected',b.dataset.guideStage===stage);if(b.dataset.guideStage===stage)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current');});
+ $('.sc-brief').hidden=false;$('.sc-review').hidden=false;
  $('.sc-questionnaire').open=true;
- $('#sc-question-nav').hidden=stage!=='review';$('#sc-finish-summary').hidden=stage!=='finish';
+ $('#sc-question-nav').hidden=stage==='finish'||scReviewMode==='all';$('#sc-finish-summary').hidden=stage!=='finish';
  const select=$('#sc-question-select');
  // Do not replace a native selector while the user is choosing an item.
  if(document.activeElement!==select)select.innerHTML=active.map((q,i)=>`<option value="${esc(q.key)}" ${q.key===scGuide.question?'selected':''}>${i+1} of ${active.length} · ${esc(label(q.section))} — ${scQuestionPending(q,answers)?'Needs answer / detail':'Done'}</option>`).join('');
- root.querySelectorAll('[data-question]').forEach(el=>{const visible=stage==='review'&&el.dataset.question===scGuide.question;el.hidden=!visible;if(visible){const evidence=el.querySelector('.sc-evidence');if(evidence&&!evidence.dataset.visited){evidence.open=true;evidence.dataset.visited='true';}}});
+ root.querySelectorAll('[data-question]').forEach(el=>{const visible=stage!=='finish'&&(scReviewMode==='all'||el.dataset.question===scGuide.question);el.hidden=!visible;});
  $('#sc-guide-next').textContent=active[active.length-1]?.key===scGuide.question?(ctx.submission?'See results':'Check and submit'):'Next question';
  $('.sc-decision-step').hidden=stage!=='finish'||(ctx.complete&&!ctx.submission&&!scCorrection);
  $('#sc-progress').hidden=ctx.complete&&!ctx.submission&&!scCorrection;$('.sc-submit-bar').hidden=stage!=='finish'||!!ctx.submission||!ctx.claimed;
- $('#sc-voice-all').parentElement.hidden=stage!=='review'||!!ctx.submission||!ctx.claimed;
+ $('#sc-voice-all').parentElement.hidden=stage==='finish'||!!ctx.submission||!ctx.claimed;
  $('.sc-instructions').hidden=stage!=='review';
  const completion=$('.sc-completion');if(completion)completion.hidden=stage!=='finish'||!!scCorrection;
  const correct=$('#sc-correct');if(correct)correct.hidden=stage!=='finish';
- const info=$('.sc-review-info');if(info)info.hidden=stage==='review';
+ const info=$('.sc-review-info');if(info)info.hidden=false;
  const correction=$('#sc-correction-reason');if(correction)correction.parentElement.hidden=stage!=='finish';
  const cancel=$('#sc-cancel-correction');if(cancel)cancel.hidden=stage!=='finish';
  const action=$('#sc-guide-action');
@@ -192,11 +203,17 @@ function scGuidePaint(){
  !ctx.claimed?(ctx.assignments.length>=ctx.group.required?'All review places are taken. You can read the brief and questions while the team finishes.':'Read the brief, then start your review. Your answers will save automatically.'):
  stage==='read'?'Read each brief section. Continue to your questions whenever you’re ready.':stage==='review'?'Check the evidence, choose an answer, then go to the next question. A No needs a comment and a reason.':'Check your answers and choose a recommendation. Submitting finishes your review.';
  let continueButton=$('#sc-guide-continue');if(!continueButton){continueButton=document.createElement('button');continueButton.id='sc-guide-continue';continueButton.className='primary';continueButton.textContent='Continue review';continueButton.onclick=()=>scGuideGo('review',scFirstPending());action.append(continueButton);}
- continueButton.hidden=stage!=='read'||!ctx.claimed||!!ctx.submission;
+ const pendingQuestions=active.filter(q=>scQuestionPending(q,answers));
+ continueButton.hidden=!ctx.claimed||!!ctx.submission||(stage==='finish'&&!pendingQuestions.length);
+ continueButton.textContent=stage==='finish'?'Finish missing answers':stage==='read'?'Continue review':scReviewMode==='all'?'Check answers':pendingQuestions.length?'Continue':'Check answers';
+ continueButton.onclick=()=>{if(stage==='finish'||stage==='read'){scGuideGo('review',scFirstPending());return;}if(scReviewMode==='all'){scGuideGo('finish');return;}const q=active.find(q=>q.key===scGuide.question);if(q&&scQuestionPending(q,answers)){scMessage('Answer this question first. A No needs a comment and a reason tag.',true);return;}const i=active.findIndex(q=>q.key===scGuide.question);if(i<active.length-1)scGuideGo('review',active[i+1].key);else scGuideGo('finish');};
+ $('#sc-submit').hidden=stage!=='finish'||!!ctx.submission||!ctx.claimed||pendingQuestions.length>0;
+ $('#sc-submit').disabled=!!ctx.submission||!ctx.claimed||scBlockers().length>0;
+ $('#sc-guide-next').hidden=true;
  const sections=[...$('.sc-brief').children].filter(el=>el.classList.contains('section'));
  scGuide.brief=Math.max(0,Math.min(sections.length-1,scGuide.brief));
- sections.forEach((el,i)=>{el.hidden=i!==scGuide.brief;if(i===6&&i===scGuide.brief)el.open=true;});
- $('#sc-brief-section').value=String(scGuide.brief);$('#sc-brief-prev').disabled=scGuide.brief===0;$('#sc-brief-next').textContent=scGuide.brief<5?'Next section':'Go to review questions';
+ sections.forEach(el=>{el.hidden=false;});
+ $('#sc-brief-section').value=String(scGuide.brief);$('#sc-brief-prev').hidden=true;$('#sc-brief-next').hidden=true;$('#sc-brief-prev').disabled=scGuide.brief===0;$('#sc-brief-next').textContent=scGuide.brief<5?'Next section':'Go to review questions';
  let nextTitleButton=$('#sc-guide-next-title');const nextTitle=titleRows().find(c=>c.id!==titleSelected&&['review','draft'].includes(titleStage(c).key));
  if(!nextTitleButton){nextTitleButton=document.createElement('button');nextTitleButton.id='sc-guide-next-title';nextTitleButton.textContent='Next title to review';action.append(nextTitleButton);}
  nextTitleButton.hidden=stage!=='finish'||!(ctx.submission||ctx.complete)||!!scCorrection||!nextTitle;nextTitleButton.onclick=()=>openTitle(nextTitle.id);
