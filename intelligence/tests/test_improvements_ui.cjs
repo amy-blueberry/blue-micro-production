@@ -30,3 +30,9 @@ assert.match(ctx.qualityMetricCards(noData),/No eligible answers/);
 assert.doesNotMatch(ctx.qualityMetricCards(noData),/>0%/,'No reviews must not display as a measured zero percent');
 assert.match(ctx.qualityMetricCards({...noData,metrics:{overall_pass:{yes:0,denominator:2}}}),/>0%</,'Actual zero of two is a measured zero percent');
 console.log('Quality overview preserves mapped readiness, gate outcomes, No reasons and empty denominators');
+
+assert.equal(ctx.qualityKappaStatus({status:'available',kappa:0,denominator:20}), '0.00');
+assert.equal(ctx.qualityKappaStatus({status:'available',kappa:-.5,denominator:20}), '-0.50');
+assert.match(ctx.qualityKappaStatus({status:'constant_answers',kappa:null,denominator:20}),/Not shown/);
+assert.match(ctx.qualityKappaStatus({status:'more_pairs_needed',kappa:null,denominator:19,minimum:20}),/19 of 20/);
+console.log('Reviewer consistency distinguishes measured zero, negative kappa and unavailable cohorts');

@@ -276,3 +276,11 @@ Automatic allocation and weekly summaries are disabled initially. When enabled, 
 - Attempts record usage, provider/model and input/evidence/prompt hashes, including failed citation checks. Currency cost is not returned by the provider endpoint. Source-linked outputs, frozen context and review text are deleted when the evidence expires; original instruction/decision history remains.
 
 These features complete the current research review/measurement workflow. Source coverage, actual episode/scene inspection and production automation remain separate work. Real team reviews are required before claiming any quality improvement.
+
+### Reviewer consistency
+
+In **Quality dashboard → Reviewer consistency**, compare completed independent reviews of the same brief. The list shows different question answers and separate recommendation differences. Filter to a question, compare the original comments side by side, then open the exact brief version to record reconciliation/revision direction. Unclear guidance can be edited by publishing a new scorecard version. This view does not select a winning reviewer, change labels or create lessons automatically.
+
+All dashboard filters apply to both submissions. A one-reviewer filter or date range that excludes one submission removes that pair from agreement; exclusions are counted. Incomplete reviews remain private. Historical, revised, exposed or corrected groups marked non-independent are excluded. N/A/skipped answers stay visible in differences but never enter Yes/No agreement.
+
+Advanced details show Cohen's kappa separately per question, scorecard version and fixed pair of identified reviewers. It is displayed only with at least 20 comparable Yes/No pairs and variation in both reviewers' answers. This is a conservative display minimum, not proof of statistical reliability. The formula is `(observed - expected) / (1 - expected)`, where expected agreement uses each reviewer's marginal answer frequencies ([formula reference](https://scikit-learn.org/stable/modules/generated/sklearn.metrics.cohen_kappa_score.html)). No pooled cross-question kappa, automatic quality threshold, confidence interval or causal claim is made. Raw counts and observed agreement remain available.

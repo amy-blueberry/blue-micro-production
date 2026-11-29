@@ -96,6 +96,38 @@ class ScorecardTests(unittest.TestCase):
         with self.assertRaises(Invalid):sc.revision_packet(self.s,fid,'a@example.com')
         packet=sc.revision_packet(self.s,fid,'a@example.com','Check claim five against its passage.')
         self.assertEqual(len(packet['submissions']),2)
+    def test_consistency_filters_privacy_and_current_corrections(self):
+        fid=next(fid for fid in self.ids if sc.group(self.s,fid)['required']==2)
+        self.finish(fid)
+        data=sc.evals(self.s,'live',{'version_id':self.vid})
+        self.assertEqual(data['consistency']['pairs'],1)
+        self.assertEqual(data['consistency']['differences'],[])
+        body=self.payload(fid)
+        old=sc.context(self.s,fid,'a@example.com')['submission']
+        body.update(submission_id=old['id'],correction_reason='Correct the synthetic claim judgment.')
+        body['answers']['q05']=dict(value='no',comment='Synthetic private correction',tags=['Unsupported claim'])
+        sc.correct_labels(self.s,fid,'a@example.com',body)
+        # Corrected labels mark the group non-independent and cannot inflate reliability.
+        data=sc.evals(self.s,'live',{'version_id':self.vid})
+        self.assertEqual(data['consistency']['pairs'],0)
+        self.assertEqual(data['consistency']['excluded']['non_independent'],1)
+
+    def test_consistency_date_filter_requires_both_submissions(self):
+        fid=next(fid for fid in self.ids if sc.group(self.s,fid)['required']==2)
+        p=self.payload(fid);sc.save_labels(self.s,fid,'a@example.com',p,True)
+        pending=sc.evals(self.s,'live',{'version_id':self.vid})
+        self.assertEqual(pending['consistency']['differences'],[])
+        self.assertEqual(pending['consistency']['pairs'],0)
+        self.at='2026-11-29T12:00:00Z'
+        p=self.payload(fid,'b@example.com');p['answers']['q05']=dict(value='no',comment='Synthetic disagreement',tags=['Unsupported claim'])
+        sc.save_labels(self.s,fid,'b@example.com',p,True)
+        full=sc.evals(self.s,'live',{'version_id':self.vid})
+        self.assertEqual(full['consistency']['differences'][0]['questions'],[dict(key='q05',values=['yes','no'])])
+        filtered=sc.evals(self.s,'live',{'version_id':self.vid,'to':'2026-11-28'})
+        self.assertEqual(filtered['consistency']['excluded']['incomplete'],1)
+        self.assertEqual(filtered['consistency']['differences'],[])
+        self.assertNotIn('Synthetic disagreement',json.dumps(filtered))
+
     def test_workspace_summary_exposes_only_own_assignment_state(self):
         fid=next(fid for fid in self.ids if sc.group(self.s,fid)['required']==2)
         p=self.payload(fid)

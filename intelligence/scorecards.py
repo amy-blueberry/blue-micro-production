@@ -292,6 +292,55 @@ def revision_packet(store,fid,actor,reconciliation=''):
         questions=card['questions'],submissions=[dict(id=r['id'],reviewer=r['reviewer'],**r['answers']) for r in rows])
 
 
+def reviewer_consistency(rows, questions):
+    """Use only completed, filtered, independent pairs from ONE scorecard version.
+
+    Kappa cohorts never pool questions or different rater identities. Twenty
+    comparable labels is a display minimum, not a reliability/significance test.
+    """
+    groups={};cohorts={};differences=[]
+    excluded=dict(incomplete=0,non_independent=0,invalid_pair=0)
+    by_question={q['key']:dict(key=q['key'],text=q['text'],equal=0,denominator=0,both_na=0,excluded=0) for q in questions}
+    agreement=dict(equal=0,denominator=0,pairs=0,both_na=0)
+    for row in rows:groups.setdefault(row['group_id'],[]).append(row)
+    for rs in groups.values():
+        if rs[0]['required']!=2:continue
+        if len(rs)!=2:excluded['incomplete']+=1;continue
+        if not all(r['independent'] for r in rs):excluded['non_independent']+=1;continue
+        rs=sorted(rs,key=lambda r:r['reviewer'])
+        reviewers=[r['reviewer'] for r in rs]
+        if not all(reviewers) or reviewers[0]==reviewers[1]:excluded['invalid_pair']+=1;continue
+        agreement['pairs']+=1;changed=[]
+        for q in questions:
+            a,b=[r['answers'][q['key']]['value'] for r in rs]
+            stats=by_question[q['key']]
+            key=(*reviewers,q['key'])
+            cohort=cohorts.setdefault(key,dict(reviewers=reviewers,question_key=q['key'],question=q['text'],
+                counts=dict(yes_yes=0,yes_no=0,no_yes=0,no_no=0),excluded=0))
+            if a!=b:changed.append(dict(key=q['key'],values=[a,b]))
+            if a==b=='na':stats['both_na']+=1;agreement['both_na']+=1
+            if a not in ('yes','no') or b not in ('yes','no'):
+                stats['excluded']+=1;cohort['excluded']+=1;continue
+            stats['denominator']+=1;stats['equal']+=a==b
+            agreement['denominator']+=1;agreement['equal']+=a==b
+            cohort['counts'][a+'_'+b]+=1
+        if changed or rs[0]['decision']!=rs[1]['decision']:
+            differences.append(dict(finding_id=rs[0]['finding_id'],candidate_id=rs[0]['candidate_id'],title=rs[0]['title'],
+                brief_version=rs[0]['brief_version'],submission_ids=[r['id'] for r in rs],questions=changed,
+                decision_difference=rs[0]['decision']!=rs[1]['decision']))
+    for c in cohorts.values():
+        yy,yn,ny,nn=[c['counts'][k] for k in ('yes_yes','yes_no','no_yes','no_no')]
+        n=yy+yn+ny+nn;c.update(denominator=n,equal=yy+nn,kappa=None,minimum=20)
+        if n<20:c['status']='more_pairs_needed'
+        elif not all((yy+yn,ny+nn,yy+ny,yn+nn)):c['status']='constant_answers'
+        else:
+            # Cohen's kappa: (observed - chance agreement) / (1 - chance).
+            expected=((yy+yn)*(yy+ny)+(ny+nn)*(yn+nn))/(n*n)
+            c.update(status='available',kappa=((yy+nn)/n-expected)/(1-expected))
+    return agreement,dict(pairs=agreement['pairs'],excluded=excluded,questions=list(by_question.values()),
+        differences=differences,cohorts=sorted(cohorts.values(),key=lambda c:(c['reviewers'],c['question_key'])))
+
+
 def evals(store,dataset,filters):
     initialize(store)
     vid=filters.get('version_id')
@@ -332,15 +381,7 @@ def evals(store,dataset,filters):
     for q in card['questions']:
         vals=Counter(r['answers'][q['key']]['value'] for r in rows)
         by_question.append(dict(key=q['key'],text=q['text'],counts={v:vals[v] for v in ('yes','no','na','skipped')}))
-    groups={};agreement=total=both_na=pairs=0
-    for r in rows:groups.setdefault(r['group_id'],[]).append(r)
-    for rs in groups.values():
-        if len(rs)!=2 or not rs[0]['independent']:continue
-        pairs+=1
-        for q in card['questions']:
-            a,b=[r['answers'][q['key']]['value'] for r in rs]
-            if a==b=='na':both_na+=1
-            if a in ('yes','no') and b in ('yes','no'):total+=1;agreement+=a==b
+    agreement,consistency=reviewer_consistency(rows,card['questions'])
     tag_counts=Counter();tag_briefs={}
     for r in rows:
         for a in r['answers'].values():
@@ -348,7 +389,7 @@ def evals(store,dataset,filters):
                 tag_counts[tag]+=1;tag_briefs.setdefault(tag,set()).add(r['finding_id'])
     return dict(version_id=vid,rows=rows,questions=card['questions'],metrics=metrics,by_question=by_question,
         counts=dict(submissions=len(rows),briefs=len({r['finding_id'] for r in rows}),titles=len({r['candidate_id'] for r in rows}),gated=sum(r['gate_failed'] for r in rows)),
-        agreement=dict(equal=agreement,denominator=total,pairs=pairs,both_na=both_na),
+        agreement=agreement,consistency=consistency,
         error_tags=[dict(tag=k,answers=n,briefs=len(tag_briefs[k])) for k,n in sorted(tag_counts.items(),key=lambda kv:(-len(tag_briefs[kv[0]]),kv[0]))],
         note='Completed review groups only. Metrics grade human judgments about briefs, not audience outcomes. Local identities are software fixtures.' if dataset=='demo' else 'Completed review groups only. Metrics grade human judgments about briefs, not audience outcomes.')
 
