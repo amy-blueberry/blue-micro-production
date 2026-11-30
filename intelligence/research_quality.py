@@ -96,3 +96,29 @@ def generate(packet,cfg,call,consume,persist_stage,validate,reviewer=None,record
         feedback=dict(issues=review['issues'],previous_draft=result)
     detail='; '.join(x['location']+': '+x['problem'] for x in feedback['issues'])
     raise Invalid('Research quality check failed after one correction. No brief published. '+detail[:1800])
+
+
+def output_format(packet):
+    """Strict OpenAI wire contracts; factual and business checks still run afterward."""
+    def obj(**properties):return dict(type='object',properties=properties,required=list(properties),additionalProperties=False)
+    def string():return dict(type='string')
+    def strings():return dict(type='array',items=string())
+    def array(items):return dict(type='array',items=items)
+    def enum(values):return dict(type='string',enum=values)
+    def test():return obj(**{k:string() for k in ('comparison_a','comparison_b','viewer_outcome','supports','weakens')})
+    if packet.get('evidence',{}).get('quality_contract'):
+        schema=obj(headline=string(),observations=array(obj(text=string(),passage_id=string())),meaning=string(),rationale=string(),gaps=string(),next_step=string(),action=enum(['INVESTIGATE','WATCH','REJECT']),
+            creative_notes=obj(**{k:string() for k in ('writing','directing','producing','bumpp_opportunity','smallest_test')}),
+            brief_blocks=obj(suitability=obj(verdict=enum(['unverified']),summary=string(),passage_ids=strings()),recommendation_reason=string(),story_angle=obj(**{k:string() for k in ('mechanism','bumpp_application','alternative','unverified')})),
+            scene_insights=array(obj(passage_id=string(),moment=string(),mechanism=string(),bumpp_application=string(),alternative=string(),test_design=test())),
+            test_design=test(),feedback_response=string())
+        name='bumpp_deep_brief_v1'
+    elif 'required_claim_ids' in packet:
+        claim_id=enum(packet['required_claim_ids']);test_id=enum(packet['required_test_ids'])
+        schema=obj(covered_claims=array(claim_id),checks=obj(**{k:dict(type='boolean') for k in CHECKS}),
+            claim_reviews=array(obj(id=claim_id,supported=dict(type='boolean'),reason=string())),
+            test_reviews=array(obj(id=test_id,direction_correct=dict(type='boolean'),reason=string())),
+            issues=array(obj(location=string(),problem=string(),correction=string())))
+        name='bumpp_quality_check_v1'
+    else:return dict(type='json_object')
+    return dict(type='json_schema',name=name,strict=True,schema=schema)

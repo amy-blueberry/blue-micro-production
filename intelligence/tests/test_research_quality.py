@@ -50,6 +50,22 @@ class QualityTests(unittest.TestCase):
  def test_blanket_pass_without_detailed_checks_is_rejected(self):
   def brief(p,cfg):r,u=self.review(p,cfg);r.pop('test_reviews');return r,u
   with self.assertRaisesRegex(Invalid,'detailed test_reviews'):q.audit(self.result,self.cfg,brief)
+ def test_openai_wire_contract_requires_each_scene_test_and_revision_response(self):
+  from unittest.mock import MagicMock,patch
+  from intelligence import research_agent as agent
+  import json
+  response=MagicMock();response.__enter__.return_value=response
+  response.read.return_value=json.dumps(dict(status='completed',output=[dict(type='message',content=[dict(type='output_text',text='{}')])])).encode()
+  for packet in [dict(evidence=dict(quality_contract=1)),q.audit_packet(self.result)]:
+   with patch('urllib.request.urlopen',return_value=response) as request:
+    agent.openai_call(packet,dict(model='gpt-4.1',key='synthetic'))
+    wire=json.loads(request.call_args.args[0].data)['text']['format']
+    self.assertTrue(wire['strict']);self.assertEqual(wire['type'],'json_schema')
+    schema=wire['schema'];self.assertEqual(set(schema['required']),set(schema['properties']))
+    if 'evidence' in packet:
+     self.assertIn('feedback_response',schema['required']);scene=schema['properties']['scene_insights']['items']
+     self.assertIn('test_design',scene['required']);self.assertFalse(scene['additionalProperties'])
+    else:self.assertIn('test_reviews',schema['required'])
  def test_test_design_needs_different_conditions_and_opposed_results(self):
   d=dict(comparison_a='A',comparison_b='B',viewer_outcome='Continuation interest',supports='A higher',weakens='A equal or lower')
   self.assertEqual(q.test_design(d),d)
