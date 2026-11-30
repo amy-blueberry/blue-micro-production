@@ -13,8 +13,13 @@ def initialize(store):
 
 def listing(store,dataset):
     initialize(store)
-    return [dict(id=r['id'],candidate_id=r['candidate_id'],version=r['version'],created_at=r['created_at'],**json.loads(r['payload']))
+    rows=[dict(id=r['id'],candidate_id=r['candidate_id'],version=r['version'],created_at=r['created_at'],**json.loads(r['payload']))
         for r in store.db.execute('SELECT f.* FROM finding_versions f JOIN candidates c ON c.id=f.candidate_id WHERE c.dataset=? ORDER BY f.created_at DESC,f.version DESC',(dataset,))]
+    if store.db.execute("SELECT 1 FROM sqlite_master WHERE name='finding_withdrawals'").fetchone():
+        withdrawn={r['finding_id']:dict(r) for r in store.db.execute('SELECT * FROM finding_withdrawals')}
+        for row in rows:
+            if row['id'] in withdrawn:row['withdrawal']=withdrawn[row['id']]
+    return rows
 
 def save(store,value,agent=None):
     initialize(store);cid=value.get('candidate_id');store.require(cid)

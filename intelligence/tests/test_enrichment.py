@@ -3,7 +3,7 @@ import datetime as dt
 import json
 import unittest
 from unittest.mock import patch
-from intelligence import enrichment as e, research_agent as agent, findings
+from intelligence import enrichment as e, research_agent as agent, findings, research_quality as quality
 from intelligence.core import Invalid, parse_time
 from intelligence.tests import test_research_agent as fixture
 
@@ -28,14 +28,21 @@ class EnrichmentTests(unittest.TestCase):
   return result,usage
  def run_deep(self,**kw):
   rid=agent.begin(self.s,[self.cid],enrichment_options=kw.pop('options',{'mode':'deep'}),actor='reviewer@example.com')
-  agent.execute(self.tmp.name,rid,kw.pop('fetcher',self.fetch),kw.pop('caller',self.call),kw.pop('searcher',self.search),kw.pop('attention_transport',self.daily))
+  caller=kw.pop('caller',self.call)
+  def draft(p,cfg):
+   r,u=caller(p,cfg)
+   r['brief_blocks']=dict(suitability=dict(verdict='unverified',summary='No audience rubric or full inspection.',passage_ids=[]),recommendation_reason='Collect more evidence.',story_angle=dict(mechanism='Hypothesis: trust may matter.',bumpp_application='Research a show about trust.',alternative='Prior attachment may matter.',unverified='Audience interest.'))
+   for scene in r.get('scene_insights',[]):scene['test_design']=dict(comparison_a='Key returned at a cost.',comparison_b='Key returned without cost.',viewer_outcome='Interest in the next episode.',supports='Higher interest in A.',weakens='Equal or lower interest in A.')
+   return r,u
+  def review(p,cfg):return dict(covered_claims=[c['id'] for c in p['claims']],checks={k:True for k in quality.CHECKS},issues=[]),{}
+  agent.execute(self.tmp.name,rid,kw.pop('fetcher',self.fetch),draft,kw.pop('searcher',self.search),kw.pop('attention_transport',self.daily),quality_reviewer=kw.pop('quality_reviewer',review))
   return agent.state(self.s)['runs'][0]
  def test_real_series_and_source_specific_scene_citations_flow_to_brief(self):
   r=self.run_deep();self.assertEqual(r['status'],'COMPLETED',r)
   f=findings.listing(self.s,'live')[0];a=f['agent']['enrichment']['attention'];self.assertEqual((a['previous'],a['recent'],a['change_percent']),(70,140,100.0))
   c=f['agent']['citations'][0];self.assertIn('rogerebert.com',c['url']);self.assertEqual(c['source_kind'],'scene_report');self.assertNotIn('javascript',json.dumps(f))
   self.assertIn('Second-hand',f['agent']['scene_insights'][0]['basis']);self.assertIn('No video',f['coverage'])
-  used=dict(self.s.db.execute('SELECT bucket,used FROM budgets'));self.assertEqual(used['research_searches'],2);self.assertEqual(used['firecrawl_pages'],3);self.assertEqual(used['attention_requests'],1);self.assertEqual(used['research_model_calls'],1)
+  used=dict(self.s.db.execute('SELECT bucket,used FROM budgets'));self.assertEqual(used['research_searches'],2);self.assertEqual(used['firecrawl_pages'],3);self.assertEqual(used['attention_requests'],1);self.assertEqual(used['research_model_calls'],2)
  def test_missing_duplicate_and_wrong_population_never_become_zero(self):
   now=self.s.clock();url='https://en.wikipedia.org/wiki/Synthetic_title_0_(film)'
   for mutate in [lambda r:r['items'].pop(),lambda r:r['items'].append(r['items'][0]),lambda r:r['items'][0].update(agent='all-agents'),lambda r:r['items'][0].update(article='Other'),lambda r:r['items'][0].update(views=-1),lambda r:r['items'][0].update(views=True)]:

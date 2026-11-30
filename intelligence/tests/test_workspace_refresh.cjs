@@ -26,3 +26,5 @@ console.log('Workspace polling preserves reading, drafts, navigation and equival
  await listener();assert.equal(redraws,1,'Only an explicit update click should redraw after saving');
  console.log('Explicit updates save first and preserve the workspace on save failure');
 })().catch(error=>{console.error(error);process.exitCode=1;});
+
+for(const status of ['VERIFYING','REVISING'])assert.equal(ctx.titleStage({id:'c'},{id:'f'},null,{status}).key,'running');

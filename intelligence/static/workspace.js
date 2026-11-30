@@ -4,10 +4,11 @@ let titleSelected=null,titleFilter='all',titleSearch='',titleVersion=null,titleP
 function titleRows(){return state.candidates.filter(c=>c.latest.origin==='catalog_title'||(state.findings||[]).some(f=>f.candidate_id===c.id));}
 function titleJob(cid){return (state.research_agent?.runs||[]).flatMap(r=>r.jobs.map(j=>({...j,created_at:r.created_at}))).filter(j=>j.candidate_id===cid).sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)))[0];}
 function titleStage(c,f=latestFinding(c.id),g=scGroups().find(g=>g.finding_id===f?.id),job=titleJob(c.id)){
- if(job&&['QUEUED','FETCHING','GATHERING','DRAFTING'].includes(job.status))return {key:'running',label:'Research in progress',next:'The agent is gathering evidence or drafting. Updates will appear here when they are ready to load.'};
+ if(job&&['QUEUED','FETCHING','GATHERING','DRAFTING','VERIFYING','REVISING'].includes(job.status))return {key:'running',label:'Research in progress',next:'The agent is gathering evidence or drafting. Updates will appear here when they are ready to load.'};
  if(researchPaused(c.id)&&!f)return {key:'paused',label:'Paid research paused',next:'Review the spending decision to allow internal reference research. Discovery records remain available.'};
  if(job?.status==='FAILED'&&(!f||job.created_at>=f.created_at))return {key:'failed',label:'Research needs attention',next:'The latest research attempt failed. Any earlier brief and saved reviews are still available.',error:job.error};
  if(!f)return {key:'research',label:'Ready for research',next:'Choose Research deeper to gather attention and scene evidence, then review the cited brief. A quick title-page brief is also available.'};
+ if(f.withdrawal)return {key:'research',label:'Earlier draft withdrawn',next:'This draft was withdrawn before review. Run research again to create a corrected version. Its history and comments are preserved.'};
  if(!g)return {key:'review',label:'Preparing review',next:'The scorecard is being prepared. Refresh the title to check again.'};
  if(g.completed>=g.required)return {key:'complete',label:'Reviews complete',next:'Read the team’s labels. If changes are needed, give revision direction and create the next version.'};
  if(g.mine)return {key:'waiting',label:'Waiting for second review',next:'Your review is saved. Another teammate must submit before labels can be compared or used for revision.'};
@@ -60,6 +61,7 @@ async function titleDrawContent(){
  if($('#title-spending'))$('#title-spending').onclick=()=>researchSpendingForm(c.id);
  if($('#title-version'))$('#title-version').onchange=e=>openTitle(c.id,e.target.value);
  if(!f){$('#title-research').onclick=()=>startResearch([c.id]);$('#title-connect').onclick=researchConnectionForm;return;}
+ if(f.withdrawal){$('#sc-review-workspace').innerHTML=compactBrief(f);return;}
  try{const ctx=await api('/api/evaluations/context?finding_id='+encodeURIComponent(f.id));if(epoch!==scEpoch||view!=='titles')return;scContext=ctx;scCorrection=null;scDraft=structuredClone(ctx.submission?.answers||ctx.draft||{answers:{},decision:null});scDraft.answers??={};scDirty=false;scDrawReview();$('#title-jump-review').onclick=()=>{scGuideGo('review');};$('#title-jump-brief').onclick=()=>{scGuideGo('read');};if(old&&$('#sc-revise')){$('#sc-revise').disabled=true;$('#sc-revise').title='Select the latest brief version to revise.';}}catch(e){if(epoch===scEpoch&&view==='titles')$('#sc-review-workspace').textContent=e.message;}
 }
 function titleRefreshVisible(){

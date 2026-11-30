@@ -1,0 +1,58 @@
+"""Synthetic regression cases for pre-publication failures, not model accuracy claims."""
+import copy
+import unittest
+from intelligence import research_quality as q, findings
+from intelligence.core import Invalid
+from intelligence.tests import test_enrichment as enrichment_fixture
+
+class QualityTests(unittest.TestCase):
+ def setUp(self):
+  self.cfg=dict(provider='openai',model='synthetic');self.calls=[];self.stages=[]
+  self.result=dict(observations=[dict(text='A returns a key.',quote='A returns a key.')],brief_blocks=dict(suitability=dict(verdict='unverified')),scene_insights=[])
+ def review(self,p,cfg):
+  self.assertIn('independent pre-publication',cfg['prompt'])
+  return dict(covered_claims=[c['id'] for c in p['claims']],checks={k:True for k in q.CHECKS},issues=[]),{'output_tokens':10}
+ def failed(self,p,cfg):
+  r,u=self.review(p,cfg);r['checks']['citations_supported']=False;r['issues']=[dict(location='observation:0',problem='The selected passage does not contain the claimed emigration.',correction='Remove the unsupported clause.')];return r,u
+ def run_gate(self,reviewer,draft=None):
+  def call(p,cfg):
+   self.calls.append(p)
+   return copy.deepcopy(self.result if draft is None else draft(p)),{'output_tokens':20}
+  self.spent=0
+  def spend():self.spent+=1
+  return q.generate({'evidence':{}},self.cfg,call,spend,self.stages.append,lambda r,e:r,reviewer)
+ def test_semantic_failure_is_repaired_once_with_issue_and_prior_draft(self):
+  count=[0]
+  def critic(p,cfg):count[0]+=1;return self.failed(p,cfg) if count[0]==1 else self.review(p,cfg)
+  result,meta=self.run_gate(critic)
+  self.assertEqual(self.spent,4);self.assertTrue(meta['quality']['corrected']);self.assertFalse(meta['quality']['human_approval'])
+  self.assertIn('emigration',self.calls[1]['quality_feedback']['issues'][0]['problem'])
+  self.assertEqual(self.stages,['DRAFTING','VERIFYING','REVISING','VERIFYING'])
+ def test_repeated_semantic_failure_never_returns_a_publishable_result(self):
+  with self.assertRaisesRegex(Invalid,'No brief published'):self.run_gate(self.failed)
+  self.assertEqual(self.spent,4);self.assertEqual(len(self.calls),2)
+ def test_audit_must_cover_every_claim_and_all_checks(self):
+  for mutate in [lambda r:r.update(covered_claims=[]),lambda r:r['checks'].pop('tests_falsifiable'),lambda r:r['checks'].update(show_fit='true')]:
+   def bad(p,cfg):r,u=self.review(p,cfg);mutate(r);return r,u
+   with self.assertRaises(Invalid):q.audit(self.result,self.cfg,bad)
+ def test_suitability_cannot_be_cleared_even_by_passing_critic(self):
+  self.result['brief_blocks']['suitability']['verdict']='clear'
+  with self.assertRaisesRegex(Invalid,'Suitability must remain unverified'):self.run_gate(self.review)
+  self.assertEqual(self.spent,2);self.assertNotIn('VERIFYING',self.stages)
+ def test_test_design_needs_different_conditions_and_opposed_results(self):
+  d=dict(comparison_a='A',comparison_b='B',viewer_outcome='Continuation interest',supports='A higher',weakens='A equal or lower')
+  self.assertEqual(q.test_design(d),d)
+  for a,b in [('comparison_b','comparison_a'),('weakens','supports')]:
+   bad=dict(d);bad[a]=bad[b]
+   with self.assertRaises(Invalid):q.test_design(bad)
+
+class WorkerQualityTests(unittest.TestCase):
+ def test_failed_checks_publish_no_brief_and_keep_attempt_history(self):
+  fx=enrichment_fixture.EnrichmentTests();fx.setUp()
+  try:
+   def fail(p,cfg):return dict(covered_claims=[c['id'] for c in p['claims']],checks={k:k!='tests_falsifiable' for k in q.CHECKS},issues=[dict(location='test',problem='Supporting result is labelled weakening.',correction='Reverse the interpretation.')]),{'output_tokens':10}
+   run=fx.run_deep(quality_reviewer=fail)
+   self.assertEqual(run['status'],'FAILED');self.assertEqual(findings.listing(fx.s,'live'),[])
+   self.assertEqual(len(run['jobs'][0]['quality_attempts']),4)
+   self.assertIn('Supporting result',run['jobs'][0]['error'])
+  finally:fx.tearDown()

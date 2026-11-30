@@ -46,6 +46,7 @@ def seed():
 
 
 SCHEMA = '''
+CREATE TABLE IF NOT EXISTS finding_withdrawals(finding_id TEXT PRIMARY KEY REFERENCES finding_versions(id) ON DELETE CASCADE,created_at TEXT NOT NULL,actor TEXT NOT NULL,reason TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS sc_cards(id TEXT PRIMARY KEY,created_by TEXT NOT NULL,created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS sc_versions(id TEXT PRIMARY KEY,card_id TEXT NOT NULL REFERENCES sc_cards(id),number INTEGER NOT NULL,status TEXT NOT NULL CHECK(status IN ('draft','live','retired')),revision INTEGER NOT NULL,payload TEXT NOT NULL,published_by TEXT,published_at TEXT, UNIQUE(card_id,number));
 CREATE UNIQUE INDEX IF NOT EXISTS sc_one_live ON sc_versions(card_id) WHERE status='live';
@@ -167,12 +168,32 @@ def sync_groups(store,dataset):
         seq=int(store.db.execute('SELECT value FROM meta WHERE key=?',(key,)).fetchone()[0])
         salt=store.db.execute("SELECT value FROM meta WHERE key='scorecards_sampling_seed'").fetchone()[0]
         started=store.db.execute("SELECT value FROM meta WHERE key='scorecards_started_at'").fetchone()[0]
-        rows=store.db.execute('SELECT f.id,f.created_at,f.payload FROM finding_versions f JOIN candidates c ON c.id=f.candidate_id WHERE c.dataset=? AND f.version=(SELECT MAX(v.version) FROM finding_versions v WHERE v.candidate_id=f.candidate_id) AND NOT EXISTS(SELECT 1 FROM sc_groups g WHERE g.finding_id=f.id) ORDER BY f.created_at,f.rowid',(dataset,)).fetchall()
+        rows=store.db.execute('SELECT f.id,f.created_at,f.payload FROM finding_versions f JOIN candidates c ON c.id=f.candidate_id WHERE c.dataset=? AND f.version=(SELECT MAX(v.version) FROM finding_versions v WHERE v.candidate_id=f.candidate_id) AND NOT EXISTS(SELECT 1 FROM sc_groups g WHERE g.finding_id=f.id) AND NOT EXISTS(SELECT 1 FROM finding_withdrawals w WHERE w.finding_id=f.id) ORDER BY f.created_at,f.rowid',(dataset,)).fetchall()
         for row in rows:
             slot=int(hashlib.sha256((salt+dataset+str(seq//5)).encode()).hexdigest(),16)%5
             store.db.execute('INSERT INTO sc_groups VALUES (?,?,?,?,?,?,?)',(uuid.uuid4().hex,row[0],active[0],2 if seq%5==slot else 1,seq,store.clock(),int(row['created_at']>=started and not json.loads(row['payload']).get('agent',{}).get('revises'))))
             seq+=1
         store.db.execute('UPDATE meta SET value=? WHERE key=?',(str(seq),key))
+
+
+def withdraw_unstarted(store,fid,actor,reason):
+    """Explicit maintenance action; never discard a teammate's review work."""
+    initialize(store)
+    actor=text(actor,'actor',100);reason=text(reason,'withdrawal reason',1000)
+    with store.db:
+        store.db.execute('BEGIN IMMEDIATE')
+        row=store.db.execute('SELECT candidate_id,version FROM finding_versions WHERE id=?',(fid,)).fetchone()
+        if not row:raise Invalid('Brief not found.')
+        latest=store.db.execute('SELECT MAX(version) FROM finding_versions WHERE candidate_id=?',(row['candidate_id'],)).fetchone()[0]
+        if row['version']!=latest:raise Invalid('Only the latest brief can be withdrawn.')
+        for table in ('research_runs','exp_batches'):
+            if store.db.execute('SELECT 1 FROM sqlite_master WHERE name=?',(table,)).fetchone() and store.db.execute('SELECT 1 FROM '+table+" WHERE status='RUNNING'").fetchone():raise Invalid('Wait for active research to finish.')
+        g=store.db.execute('SELECT id FROM sc_groups WHERE finding_id=?',(fid,)).fetchone()
+        if g:
+            for table in ('sc_assignments','sc_drafts','sc_submissions'):
+                if store.db.execute('SELECT 1 FROM '+table+' WHERE group_id=?',(g[0],)).fetchone():raise Invalid('A teammate has started reviewing this brief. Finish or resolve that review first.')
+        store.db.execute('INSERT OR IGNORE INTO finding_withdrawals VALUES (?,?,?,?)',(fid,store.clock(),actor,reason))
+        if g:store.db.execute('DELETE FROM sc_groups WHERE id=?',(g[0],))
 
 
 def group(store,fid):

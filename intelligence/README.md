@@ -336,3 +336,12 @@ Connector references: [Firecrawl search](https://docs.firecrawl.dev/api-referenc
 ### Editorial direction for scene insights
 
 Research instructions incorporate the November 29 editorial feedback: identify a precise documented encounter and its participants, desire, turn and unresolved consequence; acknowledge missing details instead of inventing a scene; keep applications focused on watched serialized Roblox-native shows and microdramas; and separate creative hypotheses from actual audience evidence. Proposed comparisons name a viewer outcome and disconfirming result. A useful creative reference, current attention opportunity and audience-supported show direction are distinct conclusions. This instruction update affects future briefs and leaves earlier versions, scorecards and creative frameworks intact.
+
+
+### Pre-publication checks for deeper research
+
+Deep briefs now require a separate model review of every cited observation and scene against its selected passage. The check also examines suitability wording, scene specificity, show relevance, and proposed test direction. No approved target-audience rubric or full content inspection is currently available, so these briefs must keep suitability unverified. Scene tests separately record conditions A/B, the viewer outcome, supporting results, and weakening results. They remain research proposals.
+
+Each title uses two model calls normally, at most four with one correction and recheck. Every call uses the shared daily budget. Missing checks, unsupported claims, invalid output, or repeated failures prevent a new brief from being saved. Run history retains audit issues and reported usage. A machine pass is not a human scorecard or proof of causal audience appeal. Quick title-page briefs and frozen comparison experiments retain their existing checks; they are not labelled as having passed this deeper-research gate.
+
+An explicit maintenance action can withdraw an unstarted latest brief before replacement. It records actor, date and reason, preserves the original brief and comments, and removes only an empty review assignment group. It refuses if anyone has claimed, drafted or submitted a review. Withdrawn versions remain readable in history and cannot be reassigned automatically.

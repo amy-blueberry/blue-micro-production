@@ -39,6 +39,22 @@ class ScorecardTests(unittest.TestCase):
             if first:p=first(p)
             sc.save_labels(self.s,fid,actor,p,submit=True)
         return g
+    def test_withdrawal_preserves_history_and_does_not_reassign(self):
+        fid=self.ids[0];old=self.s.db.execute('SELECT payload FROM finding_versions WHERE id=?',(fid,)).fetchone()[0]
+        editorial.comment(self.s,dict(finding_id=fid,section='general',kind='PREFERENCE',author='QA',text='Repair before team review.'))
+        comments=self.s.db.execute('SELECT count(*) FROM finding_comments').fetchone()[0]
+        sc.withdraw_unstarted(self.s,fid,'Requested by editor','Unsupported claim; replacing draft.')
+        sc.sync_groups(self.s,'live')
+        self.assertFalse(self.s.db.execute('SELECT 1 FROM sc_groups WHERE finding_id=?',(fid,)).fetchone())
+        self.assertEqual(self.s.db.execute('SELECT payload FROM finding_versions WHERE id=?',(fid,)).fetchone()[0],old)
+        self.assertEqual(self.s.db.execute('SELECT count(*) FROM finding_comments').fetchone()[0],comments)
+        self.assertTrue(next(f for f in findings.listing(self.s,'live') if f['id']==fid)['withdrawal'])
+        self.assertEqual(self.s.db.execute('SELECT count(*) FROM sc_submissions').fetchone()[0],0)
+    def test_withdrawal_rejects_claimed_review_without_deleting_work(self):
+        fid=self.ids[0];p=self.payload(fid);sc.save_labels(self.s,fid,'a@example.com',p)
+        with self.assertRaises(Invalid):sc.withdraw_unstarted(self.s,fid,'Editor','Replace flawed draft.')
+        self.assertEqual(sc.context(self.s,fid,'a@example.com')['draft_revision'],1)
+        self.assertFalse(self.s.db.execute('SELECT 1 FROM finding_withdrawals WHERE finding_id=?',(fid,)).fetchone())
     def test_twenty_percent_persisted_and_versions_pin_on_publish(self):
         groups=sc.summary(self.s,'live','a@example.com')['groups']
         self.assertEqual(sum(g['required']==2 for g in groups),2)

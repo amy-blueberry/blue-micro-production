@@ -9,3 +9,8 @@ const scene={basis:'Second-hand scene report',moment:'Returns key',mechanism:'Tr
 const sh=ctx.sceneEvidence([scene],true);for(const t of ['Second-hand','Returns key','Trust hypothesis','Original social test','Prior character attachment','Equal interest','s2-p001'])assert.ok(sh.includes(t));assert.ok(!sh.includes('<script>'));
 assert.ok(fs.readFileSync('intelligence/static/index.html','utf8').includes('src="/enrichment.js"'));
 console.log('Deeper evidence UI distinguishes missing data, dated counts, source basis, hypotheses and exact passages');
+
+scene.test_design={comparison_a:'With a costly choice',comparison_b:'Without the cost',viewer_outcome:'Desire to continue',supports:'A higher than B',weakens:'A equal to or below B'};
+const tested=ctx.sceneEvidence([scene],true);
+for(const label of ['Condition A:', 'Condition B:', 'Measure:', 'Supports the hypothesis:', 'Weakens the hypothesis:', 'not yet run'])assert.ok(tested.includes(label));
+assert.ok(tested.includes('A higher than B'));assert.ok(tested.includes('A equal to or below B'));

@@ -198,7 +198,12 @@ def scene_insights(value,evidence):
         if not isinstance(x,dict):raise Invalid('Scene insight must be structured.')
         c=citation(evidence,x.get('passage_id'))
         if c['source_kind'] not in ('transcript','scene_report'):raise Invalid('Scene insights need transcript or scene-report evidence, not a title synopsis or attention count.')
-        result.append(dict(**{k:text(x.get(k),k,650) for k in ('moment','mechanism','bumpp_application','alternative','disconfirming_test')},citation=c,
+        design={}
+        if evidence.get('quality_contract'):
+            from .research_quality import test_design
+            design={'test_design':test_design(x.get('test_design'))}
+            d=design['test_design'];x['disconfirming_test']='Proposed: '+d['comparison_a']+' versus '+d['comparison_b']+'. Observe: '+d['viewer_outcome']+'. Weakens: '+d['weakens']
+        result.append(dict(**design,**{k:text(x.get(k),k,650) for k in ('moment','mechanism','bumpp_application','alternative')},disconfirming_test=text(x.get('disconfirming_test'),'disconfirming test',1800 if design else 650),citation=c,
             basis='Transcript excerpt; text analysis only' if c['source_kind']=='transcript' else 'Second-hand scene report; verify against the episode'))
     return result
 
