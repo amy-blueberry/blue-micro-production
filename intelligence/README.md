@@ -331,3 +331,8 @@ Each title uses at most two Firecrawl searches, four page requests (including th
 Pending transcript inputs are private, absent from run-status responses and deleted after completion, failure or restart; captured evidence follows the existing 29-day retention and deletion rules. Transcript text is sent to the selected research provider. It is never placed in the public repository. Public source retrieval is limited to an explicit editorial-host list and rejects identity changes, access walls and non-content destinations.
 
 Connector references: [Firecrawl search](https://docs.firecrawl.dev/api-reference/endpoint/search) and [Wikimedia page metrics](https://doc.wikimedia.org/generated-data-platform/aqs/analytics-api/examples/page-metrics.html). Google Trends, trailer analytics, discussion-volume series and full audiovisual inspection remain separate future connectors.
+
+
+### Editorial direction for scene insights
+
+Research instructions incorporate the November 29 editorial feedback: identify a precise documented encounter and its participants, desire, turn and unresolved consequence; acknowledge missing details instead of inventing a scene; keep applications focused on watched serialized Roblox-native shows and microdramas; and separate creative hypotheses from actual audience evidence. Proposed comparisons name a viewer outcome and disconfirming result. A useful creative reference, current attention opportunity and audience-supported show direction are distinct conclusions. This instruction update affects future briefs and leaves earlier versions, scorecards and creative frameworks intact.
