@@ -34,6 +34,8 @@ class EnrichmentTests(unittest.TestCase):
    r['brief_blocks']=dict(suitability=dict(verdict='unverified',summary='No audience rubric or full inspection.',passage_ids=[]),recommendation_reason='Collect more evidence.',story_angle=dict(mechanism='Hypothesis: trust may matter.',bumpp_application='Research a show about trust.',alternative='Prior attachment may matter.',unverified='Audience interest.'))
    r['test_design']=dict(comparison_a='Unresolved choice.',comparison_b='Resolved choice.',viewer_outcome='Interest in the next episode.',supports='Higher interest in A.',weakens='Equal or lower interest in A.')
    r.setdefault('scene_insights',[])
+   for obs in r['observations']:obs['text']=next(x['text'] for x in p['evidence']['passages'] if x['id']==obs['passage_id'])[:150]
+   for scene in r['scene_insights']:scene['moment']=next(x['text'] for x in p['evidence']['passages'] if x['id']==scene['passage_id'])[:150]
    for scene in r.get('scene_insights',[]):scene['test_design']=dict(comparison_a='Key returned at a cost.',comparison_b='Key returned without cost.',viewer_outcome='Interest in the next episode.',supports='Higher interest in A.',weakens='Equal or lower interest in A.')
    return r,u
   def review(p,cfg):return dict(covered_claims=[c['id'] for c in p['claims']],checks={k:True for k in quality.CHECKS},issues=[],claim_reviews=[dict(id=c['id'],supported=True,reason='Synthetic supported passage.') for c in p['claims']],test_reviews=[dict(id=t['id'],direction_correct=True,reason='Synthetic opposed outcomes.') for t in p['tests']]),{}
@@ -55,7 +57,7 @@ class EnrichmentTests(unittest.TestCase):
   def invalid(p,cfg):return {},{}
   agent.execute(self.tmp.name,rid,fetcher=no_fetch,searcher=no_fetch,attention_transport=no_fetch,caller=invalid)
   run=agent.state(self.s)['runs'][0]
-  self.assertIn('headline',run['jobs'][0]['error'])
+  self.assertIn('comparison_a',run['jobs'][0]['error'])
   after=dict(self.s.db.execute('SELECT bucket,used FROM budgets'))
   for bucket in ('firecrawl_pages','research_searches','attention_requests'):self.assertEqual(before[bucket],after[bucket])
   self.assertEqual(after['research_model_calls'],before['research_model_calls']+2)

@@ -66,6 +66,19 @@ class QualityTests(unittest.TestCase):
      self.assertIn('feedback_response',schema['required']);scene=schema['properties']['scene_insights']['items']
      self.assertIn('test_design',scene['required']);self.assertFalse(scene['additionalProperties'])
     else:self.assertIn('test_reviews',schema['required'])
+ def test_invented_clause_and_scene_narration_fail_before_model_audit(self):
+  from intelligence import research_agent as agent,enrichment
+  ev=dict(id='e',url='https://example.com',observed_at='2026-11-30T12:00:00Z',text='She returns the key.',quality_contract=1,enrichment_version=1,passages=[dict(id='p001',text='She returns the key.',kind='scene_report')])
+  raw=dict(headline='Synthetic',meaning='Hypothesis.',rationale='Investigate.',gaps='Unknown.',next_step='Review.',action='WATCH',observations=[dict(text='She returns the key to save her friend.',passage_id='p001')],scene_insights=[])
+  with self.assertRaisesRegex(Invalid,'exact excerpt'):agent.validate(raw,ev)
+  with self.assertRaisesRegex(Invalid,'exact source excerpt'):enrichment.scene_insights([dict(passage_id='p001',moment='She confronts her friend.')],ev)
+ def test_reversed_freeform_test_is_replaced_by_one_consistent_design(self):
+  raw=copy.deepcopy(self.result);raw['next_step']='Less interest without the mechanism disproves it.';raw['creative_notes']={'smallest_test':raw['next_step']}
+  fixed=q.prepare(raw)
+  self.assertEqual(fixed['next_step'],fixed['creative_notes']['smallest_test'])
+  self.assertNotIn('disproves',fixed['next_step'])
+  self.assertIn('Higher continuation interest for A than B supports',fixed['next_step'])
+  self.assertIn('Equal or lower continuation interest for A than B weakens',fixed['next_step'])
  def test_test_design_needs_different_conditions_and_opposed_results(self):
   d=dict(comparison_a='A',comparison_b='B',viewer_outcome='Continuation interest',supports='A higher',weakens='A equal or lower')
   self.assertEqual(q.test_design(d),d)

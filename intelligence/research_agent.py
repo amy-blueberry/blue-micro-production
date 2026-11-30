@@ -238,6 +238,7 @@ def validate(value,evidence):
             if evidence.get('enrichment_version'):raise Invalid('Deeper research observations must select a source passage.')
             o.update(url=evidence.get('url',''),retrieved_at=evidence.get('observed_at'),source_kind='title_page')
         quote=text(o.get('quote'),'quote',600)
+        if evidence.get('quality_contract') and o['text'].strip() not in quote:raise Invalid('Observation '+str(obs.index(o)+1)+' must be an exact excerpt from its selected passage. Keep interpretation separate.')
         if o.get('evidence_id')!=evidence['id']:raise Invalid('Citation check failed: the response used the wrong source ID. No brief saved.')
         if quote not in evidence['text']:raise Invalid('Citation check failed: a quote does not exactly match the retrieved source text. No brief saved.')
     if evidence.get('enrichment_version'):

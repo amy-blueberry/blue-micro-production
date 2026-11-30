@@ -14,6 +14,24 @@ def test_design(value):
     if result['supports'].strip().casefold()==result['weakens'].strip().casefold():raise Invalid('Supporting and weakening outcomes must differ.')
     return result
 
+def normalize_test(value):
+    if not isinstance(value,dict):raise Invalid('Provide comparison_a and comparison_b for every proposed test.')
+    return dict(comparison_a=text(value.get('comparison_a'),'condition A',300),comparison_b=text(value.get('comparison_b'),'condition B',300),
+        viewer_outcome='Viewer-rated desire to watch the next installment, measured consistently for both versions.',
+        supports='Higher continuation interest for A than B supports the proposed mechanism.',
+        weakens='Equal or lower continuation interest for A than B weakens the proposed mechanism.')
+
+def prepare(raw):
+    result=copy.deepcopy(raw)
+    if not isinstance(result,dict):raise Invalid('Research response must be an object.')
+    result['test_design']=normalize_test(result.get('test_design'))
+    for scene in result.get('scene_insights',[]):scene['test_design']=normalize_test(scene.get('test_design'))
+    d=result['test_design']
+    test='Research proposal only; not run. A: '+d['comparison_a']+' B: '+d['comparison_b']+' Observe: '+d['viewer_outcome']+' Supports: '+d['supports']+' Weakens: '+d['weakens']
+    result['next_step']=test
+    if isinstance(result.get('creative_notes'),dict):result['creative_notes']['smallest_test']=test
+    return result
+
 def contract(result):
     blocks=result.get('brief_blocks',{})
     if blocks.get('suitability',{}).get('verdict')!='unverified':
@@ -70,7 +88,7 @@ def generate(packet,cfg,call,consume,persist_stage,validate,reviewer=None,record
         attempts.append(dict(stage='draft' if cycle==0 else 'repair',usage=usage))
         if record:record(copy.deepcopy(attempts))
         try:
-            result=validate(raw,packet['evidence']);contract(result)
+            result=validate(prepare(raw),packet['evidence']);contract(result)
             if packet.get('revision') and not result.get('feedback_response'):raise Invalid('Revision must include feedback_response explaining what changed and what remains unsupported.')
         except Invalid as exc:
             attempts[-1]['validation_error']=str(exc)
@@ -90,7 +108,7 @@ def generate(packet,cfg,call,consume,persist_stage,validate,reviewer=None,record
         attempts[-1]['review']=review
         if record:record(copy.deepcopy(attempts))
         if review['passed']:
-            return result,dict(attempts=attempts,quality=dict(status='machine_checked',human_approval=False,checks=review['checks'],
+            return result,dict(attempts=attempts,quality=dict(status='machine_checked',citation_mode='exact_excerpts',test_mode='canonical_continuation',human_approval=False,checks=review['checks'],
                 corrected=cycle>0,output_hash=hashlib.sha256(json.dumps(result,sort_keys=True).encode()).hexdigest(),
                 audit_prompt_hash=hashlib.sha256((Path(__file__).parent/'prompts/research_quality.txt').read_bytes()).hexdigest(),provider=cfg['provider'],model=cfg['model']))
         feedback=dict(issues=review['issues'],previous_draft=result)
@@ -105,7 +123,7 @@ def output_format(packet):
     def strings():return dict(type='array',items=string())
     def array(items):return dict(type='array',items=items)
     def enum(values):return dict(type='string',enum=values)
-    def test():return obj(**{k:string() for k in ('comparison_a','comparison_b','viewer_outcome','supports','weakens')})
+    def test():return obj(comparison_a=dict(type='string',maxLength=300,description='Proposed watched-show condition with the hypothesized mechanism present.'),comparison_b=dict(type='string',maxLength=300,description='Matched control removing that mechanism; hold other factors constant.'))
     if packet.get('evidence',{}).get('quality_contract'):
         schema=obj(headline=string(),observations=array(obj(text=string(),passage_id=string())),meaning=string(),rationale=string(),gaps=string(),next_step=string(),action=enum(['INVESTIGATE','WATCH','REJECT']),
             creative_notes=obj(**{k:string() for k in ('writing','directing','producing','bumpp_opportunity','smallest_test')}),

@@ -200,10 +200,11 @@ def scene_insights(value,evidence):
         if c['source_kind'] not in ('transcript','scene_report'):raise Invalid('Scene insights need transcript or scene-report evidence, not a title synopsis or attention count.')
         design={}
         if evidence.get('quality_contract'):
+            if not isinstance(x.get('moment'),str) or x['moment'].strip() not in c['quote']:raise Invalid('Scene moment must be an exact source excerpt from one documented encounter. Put interpretations in mechanism, not moment.')
             from .research_quality import test_design
             design={'test_design':test_design(x.get('test_design'))}
             d=design['test_design'];x['disconfirming_test']='Proposed: '+d['comparison_a']+' versus '+d['comparison_b']+'. Observe: '+d['viewer_outcome']+'. Weakens: '+d['weakens']
-        result.append(dict(**design,**{k:text(x.get(k),k,650) for k in ('moment','mechanism','bumpp_application','alternative')},disconfirming_test=text(x.get('disconfirming_test'),'disconfirming test',1800 if design else 650),citation=c,
+        result.append(dict(source_excerpt=bool(evidence.get('quality_contract')),**design,**{k:text(x.get(k),k,650) for k in ('moment','mechanism','bumpp_application','alternative')},disconfirming_test=text(x.get('disconfirming_test'),'disconfirming test',1800 if design else 650),citation=c,
             basis='Transcript excerpt; text analysis only' if c['source_kind']=='transcript' else 'Second-hand scene report; verify against the episode'))
     return result
 
