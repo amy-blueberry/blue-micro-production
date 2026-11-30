@@ -117,3 +117,48 @@ dialog{background:#38323c;color:var(--ink);box-shadow:0 25px 90px #0006}input::p
 @media(max-width:600px){.research-spending{display:block}.research-spending button{margin-top:10px;max-width:100%}}
 
 .deeper-action{margin:12px 0}.deeper-action .muted{font-size:12px}.scene-insight{border-left:3px solid var(--accent,#9360ff);padding:4px 14px;margin:16px 0}.attention-evidence table{width:100%}#deeper-form details label{display:grid;gap:6px;margin:12px 0}#deeper-form details label.inline{display:flex}
+
+/* Sheryl alignment: compact summary, adjacent labels, progressive evidence. */
+.nav-more{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+.nav-more>summary{font:11px var(--mono);color:var(--muted);padding:7px 12px;cursor:pointer}
+.nav-more button{width:100%}.sidebar-bottom{font-size:10px}.sidebar-bottom small{font-size:10px}
+.title-heading{position:relative;align-items:center;gap:14px}.title-heading>div:first-child{flex:1;min-width:0}
+.title-heading h2{margin:4px 0;font-size:19px}.title-heading p{margin:0}.title-heading>label{font-size:10px}
+.title-research-tools{align-self:center;flex-shrink:0;font-size:12px}
+.title-research-tools>summary{padding:8px 10px;border:1px solid var(--line);border-radius:7px;cursor:pointer}
+.title-tools-body{position:absolute;right:0;top:100%;width:min(480px,100%);padding:16px;background:var(--white);border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 32px #0006;z-index:8;max-height:65vh;overflow:auto}
+.title-tools-body .research-spending{margin:0}.title-tools-body .section{margin-top:12px}
+.brief-heading h2{font-size:19px;margin:5px 0}.brief-byline,.sc-review-byline{font:10px/1.7 var(--mono);color:var(--muted);margin:6px 0}
+.brief-heading #title-compare{display:block;font-size:10px;margin-top:8px;padding:4px 8px}
+.sc-brief .section{padding-top:12px;margin-top:14px}.sc-brief .section>h3{font:11px var(--mono);color:var(--muted);margin:0 0 8px}
+.sc-brief .section p{margin:6px 0;font-size:12px;line-height:1.5}.sc-brief details{font-size:11px;margin-top:6px}
+.sc-brief summary,.sc-review summary{cursor:pointer}.sc-brief blockquote{margin:10px 0;padding:10px;border-left:2px solid var(--green);white-space:pre-wrap;overflow-wrap:anywhere}
+.brief-claims{padding-left:20px;margin:0}.brief-claims li{padding-left:2px;margin-bottom:9px;font-size:12px}.brief-claims li>p{margin:0!important}
+.brief-signals{margin:0;border:1px solid var(--line);border-radius:6px;font:11px var(--mono)}.brief-signals>div{display:flex;justify-content:space-between;gap:10px;padding:6px 8px;border-bottom:1px solid var(--line)}.brief-signals>div:last-child{border:0}.brief-signals dt{color:var(--muted)}.brief-signals dd{margin:0;text-align:right}
+.brief-angle{display:grid;grid-template-columns:85px minmax(0,1fr);gap:6px;margin:7px 0;font-size:12px}.brief-angle>b{font-weight:400;color:var(--muted)}.brief-angle p{margin:0!important}
+.brief-research-details{border-top:1px solid var(--line);padding-top:10px;margin-top:12px!important}.brief-excerpt>details[open]+p{display:none}
+.sc-review>h2{margin:0;font-size:18px}.sc-definitions{padding:9px 0;border-block:1px solid var(--line);font-size:11px;margin:10px 0}.sc-review-info{font-size:10px;margin:7px 0;color:var(--muted)}
+.sc-review .sc-question-help{font-size:10px}.sc-review .sc-question-help p{font-size:11px}.sc-review .sc-questionnaire{margin-top:10px}.sc-review .sc-questionnaire>summary{display:none}
+.sc-decision-step{border-top:1px solid var(--line);padding-top:12px;margin-top:12px}.sc-decision-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.sc-decision-options button{text-align:left;padding:9px;font-size:12px}.sc-decision-options small{display:block;font-size:10px;margin-top:5px;color:var(--muted)}.sc-decision-options [aria-pressed=true]{border-color:var(--green);background:#4b4058}
+.sc-action-blockers{font-size:11px;color:var(--muted);flex-basis:100%}.sc-review-toolbar{margin:0 0 6px;gap:10px}.sc-guide-steps button{font-size:11px;padding:6px 9px}.sc-guide-action{margin-bottom:8px;padding:9px 12px;gap:8px}.sc-guide-action>p{font-size:11px;margin:0;min-width:0}.sc-save-state{font-size:10px;margin-top:5px}.sc-guide-action .sc-save-state p{font-size:10px}
+.sc-unified[data-review-mode=all] .sc-question{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:10px 0;margin:0;border-bottom:1px solid var(--line);border-top:0}
+.sc-unified[data-review-mode=all] .sc-question>.label{grid-column:1/-1;font-size:9px}
+.sc-unified[data-review-mode=all] .sc-question>h3{grid-column:1;grid-row:2;font-size:12px;line-height:1.4;margin:0;align-self:center;font-weight:400}
+.sc-unified[data-review-mode=all] .sc-question>.actions{grid-column:2;grid-row:2;margin:0;gap:4px;align-self:start;flex-wrap:nowrap}
+.sc-unified[data-review-mode=all] .sc-question [data-answer]{padding:3px 9px;border-radius:20px;font-size:11px}
+.sc-unified[data-review-mode=all] .sc-question>.sc-question-help,.sc-unified[data-review-mode=all] .sc-question>.sc-evidence,.sc-unified[data-review-mode=all] .sc-question>.sc-comment{grid-column:1/-1;margin:0;font-size:10px;padding:0;border:0;background:none}
+.sc-unified[data-review-mode=all] .sc-question>details:not([open]){display:inline-block;grid-column:auto}
+.sc-unified[data-review-mode=all] .sc-question>.sc-tags{grid-column:1/-1;font-size:11px}
+.sc-unified[data-review-mode=all] .sc-question .sc-comment textarea{min-height:66px}.sc-unified[data-review-mode=all] .sc-instructions{display:none}
+.sc-unified[data-review-mode=all] #sc-brief-nav{display:none}.sc-unified[data-review-mode=all] .sc-review .form{margin-top:0;gap:8px}.sc-unified[data-review-mode=all] .sc-review fieldset{padding:0;border:0}.sc-unified[data-review-mode=all] .sc-review fieldset>legend{position:absolute;clip:rect(0,0,0,0);width:1px;height:1px;overflow:hidden}
+.quality-tabs button{flex:0 1 auto;font-size:12px;min-width:0;padding:7px 12px}.quality-metrics{gap:10px}.quality-metrics .stat{padding:13px;border-radius:10px}.quality-metrics strong{font-size:26px;margin:7px 0}.quality-section{padding:16px}.quality-caption{font-size:11px}.quality-reviewers{margin:10px 0}
+.sc-editor-layout{grid-template-columns:180px minmax(0,1fr);gap:14px}.sc-editor{padding:16px}.sc-edit-question{margin:5px 0;border-radius:6px}.sc-edit-question>summary{padding:10px;font-size:12px}.sc-editor-note{margin:8px 0;font-size:11px}.sc-editor .form{margin-top:12px}.sc-edit-fields{grid-template-columns:1fr 1fr;gap:8px}.sc-edit-fields>label:first-child,.sc-edit-fields>.form-grid,.sc-edit-fields>.actions{grid-column:1/-1}.sc-edit-fields label{font-size:11px}.sc-edit-fields .inline{align-self:center}.sc-editor-save{padding-bottom:10px}.sc-editor input:not([type=checkbox]),.sc-editor select{padding:7px;font-size:12px}
+@media(min-width:1280px){
+ .title-workspace-active .topbar{display:none}.title-workspace-active main{padding-top:16px}.title-workspace-active main>header{margin-bottom:12px}.title-workspace-active main>header h1{font-size:19px}.title-workspace-active main>header p{font-size:11px;margin-top:3px}
+ .title-workspace-grid{grid-template-columns:190px minmax(0,1fr);gap:12px}.title-workspace-grid .title-heading{margin-bottom:10px}.title-workspace-grid .title-heading h2{font-size:18px}
+ .sc-unified .scorecard-layout{grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);gap:10px}.sc-unified .sc-brief,.sc-unified .sc-review{padding:15px}
+ .sc-unified[data-review-mode=all] .sc-guide-steps{display:none}.sc-unified[data-review-mode=all] .sc-review-toolbar{justify-content:flex-end}.sc-unified[data-review-mode=all] .sc-mode-switch button{font-size:10px;padding:4px 8px}
+}
+@media(max-width:1279px){.title-research-tools{position:static}.title-heading{flex-wrap:wrap}.title-tools-body{width:100%}.sc-editor-layout{grid-template-columns:170px minmax(0,1fr)}}
+@media(max-width:800px){.title-heading>div:first-child{flex-basis:100%}.sc-editor-layout{grid-template-columns:1fr}.sc-edit-fields{grid-template-columns:1fr}.sc-edit-fields>*{grid-column:1!important}.nav-more{margin:0;padding:0;border:0}.nav-more>summary{white-space:nowrap;padding:9px 12px}.nav-more[open]{min-width:170px}.nav-more button{white-space:normal}.sc-decision-options{grid-template-columns:1fr}.brief-angle{grid-template-columns:75px minmax(0,1fr)}.sc-guide-action .sc-save-state{width:100%}}
+.sc-guided[data-stage="review"] .sc-review>p.sc-review-byline{display:block}

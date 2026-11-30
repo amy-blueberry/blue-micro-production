@@ -44,3 +44,20 @@ vm.runInContext(`scDraft.answers.b.value='yes';delete scDraft.answers.c;`,ctx);
 assert.equal(ctx.scGuideQuestions().length,3,'Changing the gate restores later questions');
 assert.equal(ctx.scFirstPending(),'c','Resume finds the next unfinished question');
 console.log('Guided navigation preserves required feedback, skips and draft resume');
+
+// Long evidence stays intact in an expandable view; previews never rewrite it.
+ctx.esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+const original='One two three four five six seven eight nine ten <script>source</script>';
+const preview=ctx.briefText(original,5);
+assert.ok(preview.includes('One two three four five…'));
+assert.ok(preview.includes(ctx.esc(original)),'The complete saved wording must remain accessible');
+assert.ok(!preview.includes('<script>'));
+assert.ok(!ctx.briefText('Short evidence',5).includes('<details>'));
+ctx.date=s=>s;
+const missingTrend=ctx.briefTrend({});
+assert.ok(missingTrend.includes('Not collected'));
+assert.ok(!missingTrend.includes('0 views'),'Missing measurements must not become measured zero');
+const zeroTrend=ctx.briefTrend({blocks:{trend_evidence:{article_attention:{status:'collected',recent:0,change_percent:null,start:'2026-11-01',end:'2026-11-14'}}}});
+assert.ok(zeroTrend.includes('0 views'));
+assert.ok(zeroTrend.includes('change unavailable'));
+console.log('Compact evidence previews preserve full wording, escape source text and distinguish unavailable from zero');
