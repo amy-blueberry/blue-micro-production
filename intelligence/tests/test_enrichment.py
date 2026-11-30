@@ -37,6 +37,8 @@ class EnrichmentTests(unittest.TestCase):
    for obs in r['observations']:obs['text']=next(x['text'] for x in p['evidence']['passages'] if x['id']==obs['passage_id'])[:150]
    for scene in r['scene_insights']:scene['moment']=next(x['text'] for x in p['evidence']['passages'] if x['id']==scene['passage_id'])[:150]
    for scene in r.get('scene_insights',[]):scene['test_design']=dict(comparison_a='Key returned at a cost.',comparison_b='Key returned without cost.',viewer_outcome='Interest in the next episode.',supports='Higher interest in A.',weakens='Equal or lower interest in A.')
+   for obs in r['observations']:obs['excerpt_id']=next(x['id'] for x in p['evidence']['excerpts'] if x['passage_id']==obs['passage_id'])
+   for scene in r['scene_insights']:scene['excerpt_id']=next(x['id'] for x in p['evidence']['excerpts'] if x['passage_id']==scene['passage_id'])
    return r,u
   def review(p,cfg):return dict(covered_claims=[c['id'] for c in p['claims']],checks={k:True for k in quality.CHECKS},issues=[],claim_reviews=[dict(id=c['id'],supported=True,reason='Synthetic supported passage.') for c in p['claims']],test_reviews=[dict(id=t['id'],direction_correct=True,reason='Synthetic opposed outcomes.') for t in p['tests']]),{}
   agent.execute(self.tmp.name,rid,kw.pop('fetcher',self.fetch),draft,kw.pop('searcher',self.search),kw.pop('attention_transport',self.daily),quality_reviewer=kw.pop('quality_reviewer',review))

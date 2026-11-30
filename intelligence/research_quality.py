@@ -2,6 +2,7 @@
 import copy
 import hashlib
 import json
+import re
 from pathlib import Path
 from .core import Invalid, text
 
@@ -14,6 +15,16 @@ def test_design(value):
     if result['supports'].strip().casefold()==result['weakens'].strip().casefold():raise Invalid('Supporting and weakening outcomes must differ.')
     return result
 
+def source_excerpts(evidence):
+    result=[]
+    for passage in evidence.get('passages',[]):
+        for i,part in enumerate(re.split(r'\n+|(?<=[.!?])\s+',passage['text'])):
+            part=part.strip()
+            if len(part)<10 or not any(c.isalpha() for c in part) or part.startswith(('![','#','http')):continue
+            if len(part)>350:part=part[:350].rsplit(' ',1)[0]
+            result.append(dict(id=passage['id']+':e'+str(i),passage_id=passage['id'],text=part,kind=passage.get('kind','title_page')))
+    return result
+
 def normalize_test(value):
     if not isinstance(value,dict):raise Invalid('Provide comparison_a and comparison_b for every proposed test.')
     return dict(comparison_a=text(value.get('comparison_a'),'condition A',300),comparison_b=text(value.get('comparison_b'),'condition B',300),
@@ -21,9 +32,19 @@ def normalize_test(value):
         supports='Higher continuation interest for A than B supports the proposed mechanism.',
         weakens='Equal or lower continuation interest for A than B weakens the proposed mechanism.')
 
-def prepare(raw):
+def prepare(raw,evidence=None):
     result=copy.deepcopy(raw)
     if not isinstance(result,dict):raise Invalid('Research response must be an object.')
+    if evidence and evidence.get('excerpts'):
+        choices={x['id']:x for x in evidence['excerpts']}
+        for row in result.get('observations',[]):
+            chosen=choices.get(row.get('excerpt_id'))
+            if not chosen:raise Invalid('Choose a supplied excerpt_id for every observation.')
+            row.update(text=chosen['text'],passage_id=chosen['passage_id'])
+        for row in result.get('scene_insights',[]):
+            chosen=choices.get(row.get('excerpt_id'))
+            if not chosen or chosen['kind'] not in ('scene_report','transcript'):raise Invalid('Choose a supplied scene excerpt_id for every scene.')
+            row.update(moment=chosen['text'],passage_id=chosen['passage_id'])
     result['test_design']=normalize_test(result.get('test_design'))
     for scene in result.get('scene_insights',[]):scene['test_design']=normalize_test(scene.get('test_design'))
     d=result['test_design']
@@ -78,6 +99,10 @@ def audit(result,cfg,caller,report_usage=None):
 
 def generate(packet,cfg,call,consume,persist_stage,validate,reviewer=None,record=None):
     """At most draft + audit + one repair + audit; every call consumes shared budget."""
+    packet=copy.deepcopy(packet)
+    if packet['evidence'].get('quality_contract'):
+        packet['evidence']['excerpts']=source_excerpts(packet['evidence'])
+        if not packet['evidence']['excerpts']:raise Invalid('No usable source excerpts; collect readable evidence before drafting.')
     attempts=[];feedback=None
     for cycle in range(2):
         persist_stage('DRAFTING' if cycle==0 else 'REVISING')
@@ -88,7 +113,7 @@ def generate(packet,cfg,call,consume,persist_stage,validate,reviewer=None,record
         attempts.append(dict(stage='draft' if cycle==0 else 'repair',usage=usage))
         if record:record(copy.deepcopy(attempts))
         try:
-            result=validate(prepare(raw),packet['evidence']);contract(result)
+            result=validate(prepare(raw,packet['evidence']),packet['evidence']);contract(result)
             if packet.get('revision') and not result.get('feedback_response'):raise Invalid('Revision must include feedback_response explaining what changed and what remains unsupported.')
         except Invalid as exc:
             attempts[-1]['validation_error']=str(exc)
@@ -125,10 +150,13 @@ def output_format(packet):
     def enum(values):return dict(type='string',enum=values)
     def test():return obj(comparison_a=dict(type='string',maxLength=300,description='Proposed watched-show condition with the hypothesized mechanism present.'),comparison_b=dict(type='string',maxLength=300,description='Matched control removing that mechanism; hold other factors constant.'))
     if packet.get('evidence',{}).get('quality_contract'):
-        schema=obj(headline=string(),observations=array(obj(text=string(),passage_id=string())),meaning=string(),rationale=string(),gaps=string(),next_step=string(),action=enum(['INVESTIGATE','WATCH','REJECT']),
+        choices=packet['evidence'].get('excerpts',[])
+        excerpt_id=enum([x['id'] for x in choices]) if choices else string()
+        scene_ids=[x['id'] for x in choices if x['kind'] in ('scene_report','transcript')]
+        schema=obj(headline=string(),observations=dict(type='array',items=obj(excerpt_id=excerpt_id),minItems=1,maxItems=5),meaning=string(),rationale=string(),gaps=string(),next_step=string(),action=enum(['INVESTIGATE','WATCH','REJECT']),
             creative_notes=obj(**{k:string() for k in ('writing','directing','producing','bumpp_opportunity','smallest_test')}),
             brief_blocks=obj(suitability=obj(verdict=enum(['unverified']),summary=string(),passage_ids=strings()),recommendation_reason=string(),story_angle=obj(**{k:string() for k in ('mechanism','bumpp_application','alternative','unverified')})),
-            scene_insights=array(obj(passage_id=string(),moment=string(),mechanism=string(),bumpp_application=string(),alternative=string(),test_design=test())),
+            scene_insights=dict(type='array',maxItems=2 if scene_ids else 0,items=obj(excerpt_id=enum(scene_ids) if scene_ids else string(),mechanism=string(),bumpp_application=string(),alternative=string(),test_design=test())),
             test_design=test(),feedback_response=string())
         name='bumpp_deep_brief_v1'
     elif 'required_claim_ids' in packet:

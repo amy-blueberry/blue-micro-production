@@ -79,6 +79,14 @@ class QualityTests(unittest.TestCase):
   self.assertNotIn('disproves',fixed['next_step'])
   self.assertIn('Higher continuation interest for A than B supports',fixed['next_step'])
   self.assertIn('Equal or lower continuation interest for A than B weakens',fixed['next_step'])
+ def test_server_supplies_facts_from_selected_excerpt_and_rejects_invented_ids(self):
+  ev={'passages':[dict(id='p1',kind='scene_report',text='The character returns the key without answering the question.')]}
+  ev['excerpts']=q.source_excerpts(ev)
+  raw=copy.deepcopy(self.result);raw['observations']=[dict(excerpt_id='p1:e0',text='Invented reunion.')]
+  selected=q.prepare(raw,ev)
+  self.assertEqual(selected['observations'][0]['text'],ev['passages'][0]['text'])
+  raw['observations'][0]['excerpt_id']='invented'
+  with self.assertRaises(Invalid):q.prepare(raw,ev)
  def test_test_design_needs_different_conditions_and_opposed_results(self):
   d=dict(comparison_a='A',comparison_b='B',viewer_outcome='Continuation interest',supports='A higher',weakens='A equal or lower')
   self.assertEqual(q.test_design(d),d)
