@@ -8,10 +8,10 @@ from intelligence.tests import test_enrichment as enrichment_fixture
 class QualityTests(unittest.TestCase):
  def setUp(self):
   self.cfg=dict(provider='openai',model='synthetic');self.calls=[];self.stages=[]
-  self.result=dict(observations=[dict(text='A returns a key.',quote='A returns a key.')],brief_blocks=dict(suitability=dict(verdict='unverified')),scene_insights=[])
+  self.result=dict(observations=[dict(text='A returns a key.',quote='A returns a key.')],brief_blocks=dict(suitability=dict(verdict='unverified')),scene_insights=[],test_design=dict(comparison_a='A',comparison_b='B',viewer_outcome='Continuation',supports='A higher',weakens='A lower'))
  def review(self,p,cfg):
   self.assertIn('independent pre-publication',cfg['prompt'])
-  return dict(covered_claims=[c['id'] for c in p['claims']],checks={k:True for k in q.CHECKS},issues=[]),{'output_tokens':10}
+  return dict(covered_claims=[c['id'] for c in p['claims']],checks={k:True for k in q.CHECKS},issues=[],claim_reviews=[dict(id=c['id'],supported=True,reason='Synthetic supported claim.') for c in p['claims']],test_reviews=[dict(id=t['id'],direction_correct=True,reason='Synthetic opposed outcomes.') for t in p['tests']]),{'output_tokens':10}
  def failed(self,p,cfg):
   r,u=self.review(p,cfg);r['checks']['citations_supported']=False;r['issues']=[dict(location='observation:0',problem='The selected passage does not contain the claimed emigration.',correction='Remove the unsupported clause.')];return r,u
  def run_gate(self,reviewer,draft=None):
@@ -39,6 +39,17 @@ class QualityTests(unittest.TestCase):
   self.result['brief_blocks']['suitability']['verdict']='clear'
   with self.assertRaisesRegex(Invalid,'Suitability must remain unverified'):self.run_gate(self.review)
   self.assertEqual(self.spent,2);self.assertNotIn('VERIFYING',self.stages)
+ def test_missing_revision_explanation_is_corrected_before_audit(self):
+  calls=[]
+  def draft(p,c):
+   calls.append(p);r=copy.deepcopy(self.result)
+   if p.get('quality_feedback'):r['feedback_response']='Removed unsupported facts; suitability remains unverified.'
+   return r,{}
+  r,meta=q.generate({'evidence':{},'revision':{'finding_id':'old'}},self.cfg,draft,lambda:None,lambda s:None,lambda r,e:r,self.review)
+  self.assertEqual(len(calls),2);self.assertTrue(meta['quality']['corrected']);self.assertIn('feedback_response',meta['attempts'][0]['validation_error'])
+ def test_blanket_pass_without_detailed_checks_is_rejected(self):
+  def brief(p,cfg):r,u=self.review(p,cfg);r.pop('test_reviews');return r,u
+  with self.assertRaisesRegex(Invalid,'detailed test_reviews'):q.audit(self.result,self.cfg,brief)
  def test_test_design_needs_different_conditions_and_opposed_results(self):
   d=dict(comparison_a='A',comparison_b='B',viewer_outcome='Continuation interest',supports='A higher',weakens='A equal or lower')
   self.assertEqual(q.test_design(d),d)
@@ -50,7 +61,7 @@ class WorkerQualityTests(unittest.TestCase):
  def test_failed_checks_publish_no_brief_and_keep_attempt_history(self):
   fx=enrichment_fixture.EnrichmentTests();fx.setUp()
   try:
-   def fail(p,cfg):return dict(covered_claims=[c['id'] for c in p['claims']],checks={k:k!='tests_falsifiable' for k in q.CHECKS},issues=[dict(location='test',problem='Supporting result is labelled weakening.',correction='Reverse the interpretation.')]),{'output_tokens':10}
+   def fail(p,cfg):return dict(covered_claims=[c['id'] for c in p['claims']],checks={k:k!='tests_falsifiable' for k in q.CHECKS},issues=[dict(location='test',problem='Supporting result is labelled weakening.',correction='Reverse the interpretation.')],claim_reviews=[dict(id=c['id'],supported=True,reason='Synthetic support.') for c in p['claims']],test_reviews=[dict(id=t['id'],direction_correct=False,reason='Reversed support and weakening.') for t in p['tests']]),{'output_tokens':10}
    run=fx.run_deep(quality_reviewer=fail)
    self.assertEqual(run['status'],'FAILED');self.assertEqual(findings.listing(fx.s,'live'),[])
    self.assertEqual(len(run['jobs'][0]['quality_attempts']),4)

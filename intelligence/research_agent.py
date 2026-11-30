@@ -105,7 +105,7 @@ def review(store,value):
         store.db.execute('INSERT INTO finding_reviews VALUES (?,?,?,?)',(uuid.uuid4().hex,fid,store.clock(),json.dumps({'status':status,'author':author,'note':note})))
     return {'status':status}
 
-def begin(store,ids,revision=False,feedback=None,evaluation=None,enrichment_options=None,actor="Team"):
+def begin(store,ids,revision=False,feedback=None,evaluation=None,enrichment_options=None,actor="Team",retained_evidence_id=None):
     initialize(store);eligibility.initialize(store)
     if not isinstance(ids,list) or not 1<=len(ids)<=3 or any(not isinstance(i,str) for i in ids) or len(set(ids))!=len(ids):raise Invalid('Choose one to three different titles.')
     from .scorecards import guard_revision
@@ -116,6 +116,14 @@ def begin(store,ids,revision=False,feedback=None,evaluation=None,enrichment_opti
             if json.loads(old['payload']).get('evaluation_request')==evaluation.get('request_id',evaluation['group_id']):return old['id']
     plan=enrichment.options(enrichment_options,actor)
     if plan.get('transcript') and len(ids)!=1:raise Invalid('Attach a transcript to one title at a time.')
+    retained=None
+    if retained_evidence_id:
+        if len(ids)!=1:raise Invalid('Reuse evidence for one title at a time.')
+        row=store.db.execute('SELECT * FROM research_evidence WHERE id=? AND candidate_id=?',(retained_evidence_id,ids[0])).fetchone()
+        if not row or not 0<=(parse_time(store.clock())-parse_time(row['observed_at'])).total_seconds()<=86400:raise Invalid('Retained evidence is missing or older than one day; collect again.')
+        retained=json.loads(row['payload'])
+        if not retained.get('enrichment_version') or retained['url']!=store.get(ids[0])['latest']['url']:raise Invalid('Retained evidence does not match this title.')
+        plan={'mode':'deep'}
     additions=[]
     if feedback is not None:
         if not revision:raise Invalid('Whole-brief feedback requires a revision.')
@@ -169,8 +177,12 @@ def begin(store,ids,revision=False,feedback=None,evaluation=None,enrichment_opti
         if store.db.execute("SELECT 1 FROM research_runs WHERE status='RUNNING'").fetchone():raise Invalid('A research batch is already running. Its progress is shown in Findings.')
         for c in additions:
             store.db.execute('INSERT INTO finding_comments VALUES (?,?,?,?)',(c['id'],c['finding_id'],c['created_at'],json.dumps({k:c[k] for k in ('author','text','section','kind')})))
-        check_allowance(store,sum(2 if j['enrichment']['mode']=='deep' else 1 for j in jobs))
-        if plan['mode']=='deep':enrichment.preflight(store,[j['enrichment'] for j in jobs])
+        needed=sum(2 if j['enrichment']['mode']=='deep' else 1 for j in jobs)
+        if retained:
+            if allowance(store)['model_remaining']<needed:raise Invalid('Not enough research model requests remain today.')
+            jobs[0]['retained_evidence_id']=retained_evidence_id
+        else:check_allowance(store,needed)
+        if plan['mode']=='deep' and not retained:enrichment.preflight(store,[j['enrichment'] for j in jobs])
         store.db.execute('INSERT INTO research_runs VALUES (?,?,?,?)',(rid,store.clock(),'RUNNING',json.dumps({'jobs':jobs,'model':cfg['model'],'provider':cfg['provider'],'evaluation_group':evaluation['group_id'] if evaluation else None,'evaluation_request':evaluation.get('request_id',evaluation['group_id']) if evaluation else None,'feedback_request':feedback.get('request_id') if feedback else None})))
         if plan.get('transcript'):store.db.execute('INSERT INTO research_inputs VALUES (?,?,?)',(rid,ids[0],json.dumps(plan['transcript'])))
     return rid
@@ -214,6 +226,7 @@ def validate(value,evidence):
     if not isinstance(value,dict):raise Invalid('Research response must be an object.')
     for k,n in [('headline',200),('meaning',3000),('rationale',3000),('gaps',3000),('next_step',2000)]:value[k]=text(value.get(k),k,n)
     if value.get('action') not in ('INVESTIGATE','WATCH','REJECT'):raise Invalid('Agent cannot authorize a test or production.')
+    if evidence.get('quality_contract') and 'scene_insights' not in value:raise Invalid('Include scene_insights, using [] with an evidence gap only when no precise scene is supported.')
     obs=value.get('observations')
     if not isinstance(obs,list) or not 1<=len(obs)<=5:raise Invalid('Draft must have one to five cited observations.')
     for o in obs:
@@ -262,26 +275,34 @@ def execute(data_dir,rid,fetcher=None,caller=None,searcher=None,attention_transp
             try:
                 eligibility.guard(store,job['candidate_id'])
                 item=store.get(job['candidate_id']);s=item['latest'];job['status']='FETCHING';persist()
-                check_allowance(store)
-                store.consume('firecrawl_pages',web_collection.DAILY_PAGES)
-                data=(fetcher or web_collection.fetch_page)(job['url'],web_collection.credential(store))
-                meta=data.get('metadata') or {};body=data.get('markdown')
-                final=meta.get('url') or meta.get('sourceURL') or job['url']
-                if not title_url(final) or title_url(final)[0]!=job['url']:raise Invalid('Title page redirected or could not be matched. No brief generated.')
-                if meta.get('statusCode',200)>=400 or not isinstance(body,str) or len(body.strip())<120:raise Invalid('Title page did not return sufficient readable evidence.')
-                evidence={'id':uuid.uuid4().hex,'url':job['url'],'observed_at':store.clock(),'text':body[:30000],'truncated':len(body)>30000}
-                evidence['passages']=source_passages(evidence['text'])
-                # Blank or consent-only responses must not be promoted into findings.
-                compact=body.casefold()
-                if len(body)<1500 and any(x in compact for x in ('access denied','verify you are human','captcha','just a moment')):raise Invalid('Title page returned an access challenge. No brief generated.')
-                if job.get('enrichment',{}).get('mode')=='deep':
-                    job['status']='GATHERING';persist()
-                    plan=dict(job['enrichment'])
-                    supplied=store.db.execute('SELECT payload FROM research_inputs WHERE run_id=? AND candidate_id=?',(rid,item['id'])).fetchone()
-                    if supplied:plan['transcript']=json.loads(supplied[0])
-                    enrichment.enrich(store,item['id'],s['title'],evidence,plan,fetcher,searcher,attention_transport)
+                if job.get('retained_evidence_id'):
+                    row=store.db.execute('SELECT * FROM research_evidence WHERE id=? AND candidate_id=?',(job['retained_evidence_id'],item['id'])).fetchone()
+                    if not row or not 0<=(parse_time(store.clock())-parse_time(row['observed_at'])).total_seconds()<=86400:raise Invalid('Retained evidence expired before this run.')
+                    evidence=json.loads(row['payload'])
+                    if evidence['url']!=job['url'] or not evidence.get('enrichment_version'):raise Invalid('Retained evidence does not match this title.')
                     evidence['quality_contract']=1
-                with store.db:store.db.execute('INSERT INTO research_evidence VALUES (?,?,?,?)',(evidence['id'],item['id'],evidence['observed_at'],json.dumps(evidence)))
+                else:
+                    check_allowance(store)
+                    store.consume('firecrawl_pages',web_collection.DAILY_PAGES)
+                    data=(fetcher or web_collection.fetch_page)(job['url'],web_collection.credential(store))
+                    meta=data.get('metadata') or {};body=data.get('markdown')
+                    final=meta.get('url') or meta.get('sourceURL') or job['url']
+                    if not title_url(final) or title_url(final)[0]!=job['url']:raise Invalid('Title page redirected or could not be matched. No brief generated.')
+                    if meta.get('statusCode',200)>=400 or not isinstance(body,str) or len(body.strip())<120:raise Invalid('Title page did not return sufficient readable evidence.')
+                    evidence={'id':uuid.uuid4().hex,'url':job['url'],'observed_at':store.clock(),'text':body[:30000],'truncated':len(body)>30000}
+                    evidence['passages']=source_passages(evidence['text'])
+                    # Blank or consent-only responses must not be promoted into findings.
+                    compact=body.casefold()
+                    if len(body)<1500 and any(x in compact for x in ('access denied','verify you are human','captcha','just a moment')):raise Invalid('Title page returned an access challenge. No brief generated.')
+                    if job.get('enrichment',{}).get('mode')=='deep':
+                        job['status']='GATHERING';persist()
+                        plan=dict(job['enrichment'])
+                        supplied=store.db.execute('SELECT payload FROM research_inputs WHERE run_id=? AND candidate_id=?',(rid,item['id'])).fetchone()
+                        if supplied:plan['transcript']=json.loads(supplied[0])
+                        enrichment.enrich(store,item['id'],s['title'],evidence,plan,fetcher,searcher,attention_transport)
+                        evidence['quality_contract']=1
+                    with store.db:store.db.execute('INSERT INTO research_evidence VALUES (?,?,?,?)',(evidence['id'],item['id'],evidence['observed_at'],json.dumps(evidence)))
+                job['evidence_id']=evidence['id'];persist()
                 frameworks.initialize(store)
                 approved=[f for f in frameworks.listing(store) if f['feed_id'] in s['feed_ids'] and f['approvals']]
                 lens=approved[0] if approved else None
@@ -327,7 +348,7 @@ def execute(data_dir,rid,fetcher=None,caller=None,searcher=None,attention_transp
                     'revises':job.get('revision',{}).get('finding_id'),
                     'feedback_ids':[x['id'] for x in job.get('revision',{}).get('comments',[])],
                     'evaluation_ids':[x['id'] for x in job.get('revision',{}).get('evaluations',{}).get('submissions',[])],
-                    'scene_insights':result.get('scene_insights',[]),'enrichment':{k:evidence[k] for k in ('enrichment_version','attention','sources','collection_notes') if k in evidence},
+                    'test_design':result.get('test_design'),'scene_insights':result.get('scene_insights',[]),'enrichment':{k:evidence[k] for k in ('enrichment_version','attention','sources','collection_notes') if k in evidence},
                     'creative_notes':result.get('creative_notes'), 'feedback_response':result.get('feedback_response')})
                 job.update(status='COMPLETED',finding_id=fid)
             except Invalid as exc:job.update(status='FAILED',error=str(exc))

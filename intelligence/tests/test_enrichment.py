@@ -32,9 +32,11 @@ class EnrichmentTests(unittest.TestCase):
   def draft(p,cfg):
    r,u=caller(p,cfg)
    r['brief_blocks']=dict(suitability=dict(verdict='unverified',summary='No audience rubric or full inspection.',passage_ids=[]),recommendation_reason='Collect more evidence.',story_angle=dict(mechanism='Hypothesis: trust may matter.',bumpp_application='Research a show about trust.',alternative='Prior attachment may matter.',unverified='Audience interest.'))
+   r['test_design']=dict(comparison_a='Unresolved choice.',comparison_b='Resolved choice.',viewer_outcome='Interest in the next episode.',supports='Higher interest in A.',weakens='Equal or lower interest in A.')
+   r.setdefault('scene_insights',[])
    for scene in r.get('scene_insights',[]):scene['test_design']=dict(comparison_a='Key returned at a cost.',comparison_b='Key returned without cost.',viewer_outcome='Interest in the next episode.',supports='Higher interest in A.',weakens='Equal or lower interest in A.')
    return r,u
-  def review(p,cfg):return dict(covered_claims=[c['id'] for c in p['claims']],checks={k:True for k in quality.CHECKS},issues=[]),{}
+  def review(p,cfg):return dict(covered_claims=[c['id'] for c in p['claims']],checks={k:True for k in quality.CHECKS},issues=[],claim_reviews=[dict(id=c['id'],supported=True,reason='Synthetic supported passage.') for c in p['claims']],test_reviews=[dict(id=t['id'],direction_correct=True,reason='Synthetic opposed outcomes.') for t in p['tests']]),{}
   agent.execute(self.tmp.name,rid,kw.pop('fetcher',self.fetch),draft,kw.pop('searcher',self.search),kw.pop('attention_transport',self.daily),quality_reviewer=kw.pop('quality_reviewer',review))
   return agent.state(self.s)['runs'][0]
  def test_real_series_and_source_specific_scene_citations_flow_to_brief(self):
@@ -43,6 +45,23 @@ class EnrichmentTests(unittest.TestCase):
   c=f['agent']['citations'][0];self.assertIn('rogerebert.com',c['url']);self.assertEqual(c['source_kind'],'scene_report');self.assertNotIn('javascript',json.dumps(f))
   self.assertIn('Second-hand',f['agent']['scene_insights'][0]['basis']);self.assertIn('No video',f['coverage'])
   used=dict(self.s.db.execute('SELECT bucket,used FROM budgets'));self.assertEqual(used['research_searches'],2);self.assertEqual(used['firecrawl_pages'],3);self.assertEqual(used['attention_requests'],1);self.assertEqual(used['research_model_calls'],2)
+ def test_retained_evidence_rerun_uses_no_collection_budget(self):
+  self.run_deep();before=dict(self.s.db.execute('SELECT bucket,used FROM budgets'))
+  eid=self.s.db.execute('SELECT id FROM research_evidence ORDER BY rowid DESC LIMIT 1').fetchone()[0]
+  observed=self.s.db.execute('SELECT observed_at FROM research_evidence WHERE id=?',(eid,)).fetchone()[0]
+  self.s.clock=lambda:observed
+  rid=agent.begin(self.s,[self.cid],retained_evidence_id=eid)
+  def no_fetch(*args):raise AssertionError('Retained evidence must not be recollected')
+  def invalid(p,cfg):return {},{}
+  agent.execute(self.tmp.name,rid,fetcher=no_fetch,searcher=no_fetch,attention_transport=no_fetch,caller=invalid)
+  run=agent.state(self.s)['runs'][0]
+  self.assertIn('headline',run['jobs'][0]['error'])
+  after=dict(self.s.db.execute('SELECT bucket,used FROM budgets'))
+  for bucket in ('firecrawl_pages','research_searches','attention_requests'):self.assertEqual(before[bucket],after[bucket])
+  self.assertEqual(after['research_model_calls'],before['research_model_calls']+2)
+  with self.assertRaises(Invalid):agent.begin(self.s,[self.fx.ids[1]],retained_evidence_id=eid)
+  self.s.clock=lambda:'2026-12-30T12:00:00Z'
+  with self.assertRaises(Invalid):agent.begin(self.s,[self.cid],retained_evidence_id=eid)
  def test_missing_duplicate_and_wrong_population_never_become_zero(self):
   now=self.s.clock();url='https://en.wikipedia.org/wiki/Synthetic_title_0_(film)'
   for mutate in [lambda r:r['items'].pop(),lambda r:r['items'].append(r['items'][0]),lambda r:r['items'][0].update(agent='all-agents'),lambda r:r['items'][0].update(article='Other'),lambda r:r['items'][0].update(views=-1),lambda r:r['items'][0].update(views=True)]:
